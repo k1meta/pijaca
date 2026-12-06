@@ -59,6 +59,18 @@ README.md
 PLAN.md              this file
 ```
 
+## Where we left off (2026-12-06)
+
+- Phases 0, 1 and 2 are done and merged to `main` (PRs #1 and #2). 18 integration tests pass; CI is green.
+- **Open from Phase 2:** an end-to-end payment with real Stripe test keys has not been run yet (setup in README:
+  `stripe listen`, keys in user-secrets, card 4242 4242 4242 4242). It also shows whether the account accepts BAM;
+  if not, set `Stripe:Currency=eur` and note it in the README.
+- **Carried into Phase 3:** add the `Customer`/`Admin` roles and seed an admin; give the refund button a way to handle
+  a payment that arrived after the expiry job cancelled the order (now only logged as "refund needed").
+- **Next:** Phase 3, orders and admin. Work on a new branch `phase-3-orders-admin` with a PR.
+- Local dev: `docker compose up --build` rebuilds the API container. To run the API with `dotnet run`, stop the
+  compose `shop-api` container first: both use port 5080.
+
 ## Phases
 
 ### Phase 0: Setup
