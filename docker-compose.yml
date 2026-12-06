@@ -20,6 +20,10 @@ services:
     environment:
       ConnectionStrings__Shop: Server=sql;Database=Pijaca;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Pijaca_Dev_Passw0rd};TrustServerCertificate=True
       Database__MigrateOnStartup: "true"
+      # Stripe test keys come from the git-ignored .env file (see README).
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+      Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
+      Frontend__BaseUrl: http://localhost:4200
     ports:
       - "5080:8080"
     depends_on:

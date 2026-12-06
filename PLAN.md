@@ -59,6 +59,18 @@ README.md
 PLAN.md              this file
 ```
 
+## Where we left off (2026-12-06)
+
+- Phases 0, 1 and 2 are done and merged to `main` (PRs #1 and #2). 18 integration tests pass; CI is green.
+- **Open from Phase 2:** an end-to-end payment with real Stripe test keys has not been run yet (setup in README:
+  `stripe listen`, keys in user-secrets, card 4242 4242 4242 4242). It also shows whether the account accepts BAM;
+  if not, set `Stripe:Currency=eur` and note it in the README.
+- **Carried into Phase 3:** add the `Customer`/`Admin` roles and seed an admin; give the refund button a way to handle
+  a payment that arrived after the expiry job cancelled the order (now only logged as "refund needed").
+- **Next:** Phase 3, orders and admin. Work on a new branch `phase-3-orders-admin` with a PR.
+- Local dev: `docker compose up --build` rebuilds the API container. To run the API with `dotnet run`, stop the
+  compose `shop-api` container first: both use port 5080.
+
 ## Phases
 
 ### Phase 0: Setup
@@ -81,16 +93,16 @@ PLAN.md              this file
 
 ### Phase 2: Cart and checkout
 
-- [ ] Identity with cookie auth; guest checkout allowed (email required), accounts optional
-- [ ] Cart stored server-side, keyed by user ID or an anonymous cookie ID; merge on login
-- [ ] Checkout creates an `Order` in status `PendingPayment` and a Stripe Checkout Session
-- [ ] **Stock reservation, race-safe:** reserve with a single conditional update, e.g.
+- [x] Identity with cookie auth; guest checkout allowed (email required), accounts optional
+- [x] Cart stored server-side, keyed by user ID or an anonymous cookie ID; merge on login
+- [x] Checkout creates an `Order` in status `PendingPayment` and a Stripe Checkout Session
+- [x] **Stock reservation, race-safe:** reserve with a single conditional update, e.g.
       `UPDATE ProductVariants SET Reserved = Reserved + @q WHERE Id = @id AND Stock - Reserved >= @q`
       and check rows affected. If any line fails, roll back the whole reservation and tell the user which item ran out.
-- [ ] Stripe webhook `/webhooks/stripe`: verify signature; handle `checkout.session.completed` (mark `Paid`, convert reservation into a stock decrement) and `checkout.session.expired` (release reservation)
-- [ ] **Webhook idempotency:** table `ProcessedWebhookEvents(EventId PK)`; insert in the same transaction as the state change; duplicate key means already processed, return 200
-- [ ] Fallback: background job releases reservations on orders unpaid after 30 minutes
-- [ ] Order confirmation page and "my orders" page
+- [x] Stripe webhook `/webhooks/stripe`: verify signature; handle `checkout.session.completed` (mark `Paid`, convert reservation into a stock decrement) and `checkout.session.expired` (release reservation)
+- [x] **Webhook idempotency:** table `ProcessedWebhookEvents(EventId PK)`; insert in the same transaction as the state change; duplicate key means already processed, return 200
+- [x] Fallback: background job releases reservations on orders unpaid after 30 minutes
+- [x] Order confirmation page and "my orders" page
 
 **Done when:** a test-card purchase works end to end, stock changes correctly, and replaying the same webhook does nothing.
 

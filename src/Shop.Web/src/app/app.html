@@ -6,6 +6,16 @@
       <input #q type="search" name="q" [placeholder]="i18n.t('searchPlaceholder')" [attr.aria-label]="i18n.t('search')" />
     </form>
 
+    <nav class="account">
+      @if (auth.user()) {
+        <a routerLink="/orders">{{ i18n.t('myOrders') }}</a>
+        <button type="button" class="link" (click)="logout()">{{ i18n.t('logout') }}</button>
+      } @else {
+        <a routerLink="/login">{{ i18n.t('login') }}</a>
+      }
+      <a routerLink="/cart" class="cart-link">{{ i18n.t('cart') }}@if (cart.count()) { <span class="count">{{ cart.count() }}</span>}</a>
+    </nav>
+
     <div class="lang" role="group" aria-label="Jezik / Language">
       <button type="button" [class.active]="i18n.lang() === 'bs'" [attr.aria-pressed]="i18n.lang() === 'bs'" (click)="i18n.lang.set('bs')">BS</button>
       <button type="button" [class.active]="i18n.lang() === 'en'" [attr.aria-pressed]="i18n.lang() === 'en'" (click)="i18n.lang.set('en')">EN</button>
