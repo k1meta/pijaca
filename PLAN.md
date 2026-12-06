@@ -1,4 +1,4 @@
-# Pijaca: E-commerce Platform with ERP Sync and AI Layer
+﻿# Pijaca: E-commerce Platform with ERP Sync and AI Layer
 
 Work plan for a coding agent. Read the whole file before starting.
 
@@ -15,7 +15,7 @@ Build a portfolio project for a freelance developer application at ZenDev, a Swe
 
 ## Owner context
 
-- Owner: Emin Ćenanović (GitHub @k1meta), software engineering student in Sarajevo
+- Owner: Emin Ä†enanoviÄ‡ (GitHub @k1meta), software engineering student in Sarajevo
 - Already comfortable with: C#, ASP.NET Core, Angular, SignalR, xUnit + Testcontainers, GitHub Actions, Docker, Kubernetes, Python, Claude API tool-calling agents
 - New to: Azure, SQL Server / Azure SQL, Stripe, e-commerce domain
 
@@ -63,10 +63,10 @@ PLAN.md              this file
 
 ### Phase 0: Setup
 
-- [ ] Solution, three projects, test project, `.gitignore`, `.editorconfig`
-- [ ] `docker-compose.yml` with SQL Server (`mcr.microsoft.com/mssql/server`), API and ERP mock
-- [ ] GitHub Actions workflow: restore, build, test (backend), build (Angular) on every push/PR
-- [ ] Health endpoint `/health` on both APIs
+- [x] Solution, three projects, test project, `.gitignore`, `.editorconfig`
+- [x] `docker-compose.yml` with SQL Server (`mcr.microsoft.com/mssql/server`), API and ERP mock
+- [x] GitHub Actions workflow: restore, build, test (backend), build (Angular) on every push/PR
+- [x] Health endpoint `/health` on both APIs
 
 **Done when:** `docker compose up` runs everything locally and CI is green.
 
@@ -141,7 +141,7 @@ Shop side:
   - `get_faq(topic)` (shipping, returns, payment) from a small static FAQ file
 - [ ] **Security for the agent:** tools enforce authorization in code. Order tools require order number + matching email (or the logged-in user's own orders). Never trust the model to check this. Cap tool-loop iterations and tokens per conversation. Rate-limit the chat endpoint.
 - [ ] **Product description generator** in admin: from name + attributes, generate description in BS and EN; admin reviews and edits before saving
-- [ ] Small eval: 15–20 scripted conversations (including an attempt to read someone else's order and a prompt injection in the user message) with expected tool calls / outcomes, runnable as a test
+- [ ] Small eval: 15â€“20 scripted conversations (including an attempt to read someone else's order and a prompt injection in the user message) with expected tool calls / outcomes, runnable as a test
 
 **Done when:** "topla jakna za skijanje" finds ski jackets, the agent answers order status correctly for the right email and refuses for the wrong one, and the eval passes.
 
