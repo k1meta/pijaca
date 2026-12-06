@@ -14,6 +14,22 @@ when `Database:MigrateOnStartup` is true (compose and Development).
 
 To run the API outside Docker: `docker compose up -d sql`, then `dotnet run --project src/Shop.Api` (also on :5080).
 
+### Payments (Stripe test mode)
+
+Browsing, the cart and accounts work without Stripe. To check out, you need a Stripe account in test mode and the
+[Stripe CLI](https://docs.stripe.com/stripe-cli):
+
+```
+stripe login
+stripe listen --forward-to localhost:5080/webhooks/stripe     # prints a whsec_... signing secret
+dotnet user-secrets --project src/Shop.Api set Stripe:SecretKey sk_test_...
+dotnet user-secrets --project src/Shop.Api set Stripe:WebhookSecret whsec_...
+```
+
+For `docker compose`, put `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in a git-ignored `.env` file instead.
+Pay with test card `4242 4242 4242 4242`, any future date, any CVC. See `src/Shop.Api/appsettings.Development.example.json`.
+Prices are charged in BAM; if a Stripe account can't charge BAM, set `Stripe:Currency` to `eur`.
+
 ## Tests
 
 ```
@@ -24,3 +40,10 @@ dotnet test    # needs Docker: integration tests start their own SQL Server cont
 
 - Money is stored as integer fening (`long`), prices include 17% PDV.
 - Catalog search is accent-insensitive (`hlace` finds `Hlače`) through a column collation.
+- Checkout reserves stock with one conditional `UPDATE ... WHERE Stock - Reserved >= @q` per line, all lines or none,
+  so parallel buyers can't oversell (tested with 20 parallel checkouts for 5 items).
+- The Stripe webhook verifies the signature and records each event ID in `ProcessedWebhookEvents` in the same
+  transaction as the order change, so a redelivered event does nothing. Unpaid orders release their stock when the
+  session expires, or through a background job if that webhook never arrives.
+- The cart lives on the server, keyed by the account or an anonymous `cart_id` cookie; a guest cart merges into the
+  account cart on login.
