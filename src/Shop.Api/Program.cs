@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Shop.Api.Catalog;
 using Shop.Api.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,5 +27,6 @@ if (app.Environment.IsDevelopment())
 
 // ponytail: no UseHttpsRedirection; TLS terminates at the App Service front end / dev proxy.
 app.MapHealthChecks("/health");
+app.MapCatalog();
 
 app.Run();

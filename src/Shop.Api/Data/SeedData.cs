@@ -47,7 +47,7 @@ public static class SeedData
                     var v = variants.Count;
                     variants.Add(new ProductVariant
                     {
-                        Sku = $"PJ{productNo:000}-{color[..3].ToUpperInvariant()}" + (size is null ? "" : $"-{size}"),
+                        Sku = $"PJ{productNo:000}-{color.ToUpperInvariant()}" + (size is null ? "" : $"-{size}"),
                         Size = size,
                         Color = color,
                         // Larger jackets cost a bit more: shows a variant price override in the UI.
