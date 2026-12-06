@@ -30,7 +30,51 @@ const strings = {
   next: ['Sljedeća', 'Next'],
   page: ['Stranica', 'Page'],
   of: ['od', 'of'],
+  // Cart and checkout
+  cart: ['Korpa', 'Cart'],
+  cartEmpty: ['Korpa je prazna.', 'Your cart is empty.'],
+  addToCart: ['Dodaj u korpu', 'Add to cart'],
+  added: ['Dodano u korpu', 'Added to cart'],
+  viewCart: ['Pogledaj korpu', 'View cart'],
+  quantity: ['Količina', 'Quantity'],
+  remove: ['Ukloni', 'Remove'],
+  total: ['Ukupno', 'Total'],
+  vatIncluded: ['Od toga PDV 17%', 'Incl. 17% VAT'],
+  available: ['Dostupno', 'Available'],
+  continueShopping: ['Nastavi kupovinu', 'Continue shopping'],
+  checkout: ['Plati karticom', 'Pay by card'],
+  orderFor: ['Narudžba za', 'Order for'],
+  guestNote: ['Kupujete kao gost. Imate račun?', 'Checking out as a guest. Have an account?'],
+  notEnoughStock: ['Nema dovoljno na stanju', 'Not enough in stock'],
+  invalidEmail: ['Unesite ispravnu email adresu.', 'Please enter a valid email address.'],
+  checkoutFailed: ['Plaćanje trenutno nije moguće. Pokušajte ponovo.', 'Payment is not available right now. Please try again.'],
+  // Orders
+  order: ['Narudžba', 'Order'],
+  myOrders: ['Moje narudžbe', 'My orders'],
+  noOrders: ['Još nemate narudžbi.', 'You have no orders yet.'],
+  loginToSeeOrders: ['Prijavite se da vidite svoje narudžbe.', 'Log in to see your orders.'],
+  thanks: ['Hvala na kupovini!', 'Thank you for your order!'],
+  confirmationSent: ['Potvrda ide na', 'A confirmation goes to'],
+  paymentPending: ['Čekamo potvrdu plaćanja…', 'Waiting for payment confirmation…'],
+  orderCancelled: ['Narudžba je otkazana jer plaćanje nije završeno.', 'The order was cancelled because payment was not completed.'],
+  orderNotFound: ['Narudžba nije pronađena.', 'Order not found.'],
+  // Account
+  login: ['Prijava', 'Log in'],
+  register: ['Registracija', 'Sign up'],
+  logout: ['Odjava', 'Log out'],
+  email: ['Email', 'Email'],
+  password: ['Lozinka', 'Password'],
+  passwordRules: ['Najmanje 6 znakova, s velikim i malim slovom, brojem i simbolom.', 'At least 6 characters with upper and lower case, a digit and a symbol.'],
+  loginFailed: ['Pogrešan email ili lozinka.', 'Wrong email or password.'],
+  haveAccount: ['Već imate račun?', 'Already have an account?'],
+  noAccount: ['Nemate račun?', 'No account yet?'],
 } satisfies Record<string, [string, string]>;
+
+const statuses: Record<string, [string, string]> = {
+  PendingPayment: ['Čeka plaćanje', 'Awaiting payment'],
+  Paid: ['Plaćeno', 'Paid'],
+  Cancelled: ['Otkazano', 'Cancelled'],
+};
 
 const colors: Record<string, [string, string]> = {
   black: ['crna', 'black'],
@@ -73,5 +117,15 @@ export class I18n {
   color(key: string | null): string {
     const c = key ? colors[key] : undefined;
     return c ? this.pick(c[0], c[1]) : (key ?? '');
+  }
+
+  /** "crna / XL" for a cart or order line. */
+  variant(x: { color: string | null; size: string | null }): string {
+    return [this.color(x.color), x.size].filter(Boolean).join(' / ');
+  }
+
+  status(key: string): string {
+    const s = statuses[key];
+    return s ? this.pick(s[0], s[1]) : key;
   }
 }

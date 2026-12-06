@@ -1,7 +1,8 @@
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { httpResource } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { ProductDetail as Product } from './catalog';
+import { Cart, maxQuantity } from './cart';
+import { ProductDetail as Product, Variant } from './catalog';
 import { I18n } from './i18n';
 import { MoneyPipe } from './money.pipe';
 
@@ -57,6 +58,16 @@ const unique = <T,>(xs: T[]) => [...new Set(xs)];
               <p class="badge in">{{ i18n.t('inStock') }}</p>
             }
             <p class="muted small">SKU {{ v.sku }}</p>
+
+            @if (v.available > 0) {
+              <form class="buy" (submit)="add($event, v, qty.value)">
+                <input #qty class="qty" type="number" name="qty" value="1" min="1" [max]="maxFor(v)" [attr.aria-label]="i18n.t('quantity')" />
+                <button class="btn" type="submit" [disabled]="busy() || maxFor(v) < 1">{{ i18n.t('addToCart') }}</button>
+                @if (added() === v.id) {
+                  <span class="small" role="status">{{ i18n.t('added') }} · <a routerLink="/cart">{{ i18n.t('viewCart') }}</a></span>
+                }
+              </form>
+            }
           }
 
           <p class="description">{{ i18n.pick(p.descriptionBs, p.descriptionEn) }}</p>
@@ -73,6 +84,9 @@ const unique = <T,>(xs: T[]) => [...new Set(xs)];
 export class ProductDetail {
   readonly slug = input.required<string>();
   protected readonly i18n = inject(I18n);
+  private readonly cart = inject(Cart);
+  protected readonly busy = signal(false);
+  protected readonly added = signal<number | null>(null);
 
   protected readonly product = httpResource<Product>(() => `/api/products/${encodeURIComponent(this.slug())}`);
   protected readonly notFound = computed(() => (this.product.error() as { status?: number } | undefined)?.status === 404);
@@ -88,6 +102,24 @@ export class ProductDetail {
 
   protected readonly selected = computed(() =>
     this.variants().find(v => v.color === this.color() && v.size === this.size()));
+
+  /** How many more of this variant fit: stock left and the cart's per-line limit, minus what is already in the cart. */
+  protected maxFor(v: Variant): number {
+    return Math.min(v.available, maxQuantity) - this.cart.quantityOf(v.id);
+  }
+
+  protected async add(event: Event, v: Variant, qty: string): Promise<void> {
+    event.preventDefault();
+    const n = Math.min(Math.max(Math.trunc(Number(qty)) || 1, 1), this.maxFor(v));
+    if (n < 1) return;
+    this.busy.set(true);
+    try {
+      await this.cart.setQuantity(v.id, this.cart.quantityOf(v.id) + n);
+      this.added.set(v.id);
+    } finally {
+      this.busy.set(false);
+    }
+  }
 
   protected availableIn(size: string | null): boolean {
     return this.variants().some(v => v.color === this.color() && v.size === size && v.available > 0);
