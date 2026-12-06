@@ -78,7 +78,7 @@ public static class CheckoutEndpoints
                 await db.SaveChangesAsync();
                 return Results.Ok(new CheckoutResponse(session.Url));
             }
-            catch (StripeException ex)
+            catch (Exception ex) // any failure (Stripe error, network, bad config) must not leave stock reserved
             {
                 log.LogError(ex, "Stripe session for order {OrderId} failed; releasing its reservation", order.Id);
                 await Reservations.CancelAndRelease(db, order.Id);

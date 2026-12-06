@@ -35,7 +35,8 @@ public static class OrderEndpoints
     }
 
     static OrderDto ToDto(Order o) => new(
-        o.PublicId, Order.FormatNumber(o.Id), o.Status.ToString(), o.Email, o.CreatedAt, o.TotalFening, o.VatFening,
+        // SQL Server returns DateTime without a kind; mark it UTC so JSON carries the Z.
+        o.PublicId, Order.FormatNumber(o.Id), o.Status.ToString(), o.Email, DateTime.SpecifyKind(o.CreatedAt, DateTimeKind.Utc), o.TotalFening, o.VatFening,
         o.Lines.OrderBy(l => l.Id)
             .Select(l => new OrderLineDto(l.Sku, l.NameBs, l.NameEn, l.Size, l.Color, l.UnitPriceFening, l.Quantity))
             .ToList());
