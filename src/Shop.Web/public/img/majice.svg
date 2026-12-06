@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="majice">
+  <rect width="400" height="400" fill="#e6ecf5"/>
+  <g fill="none" stroke="#1d2a24" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" opacity="0.75">
+    <path d="M150 90 L95 120 L70 175 L115 195 L130 165 L130 320 L270 320 L270 165 L285 195 L330 175 L305 120 L250 90 Q200 125 150 90 Z"/>
+  </g>
+</svg>

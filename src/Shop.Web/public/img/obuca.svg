@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="obuca">
+  <rect width="400" height="400" fill="#f3e6de"/>
+  <g fill="none" stroke="#1d2a24" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" opacity="0.75">
+    <path d="M110 140 L170 140 L175 220 Q230 230 290 250 Q320 260 320 290 L320 310 L90 310 L90 260 Z"/><path d="M90 285 L320 285"/><path d="M175 175 L140 175 M175 200 L145 200"/>
+  </g>
+</svg>
