@@ -1,0 +1,52 @@
+namespace Shop.Api.Catalog;
+
+public class Category
+{
+    public int Id { get; set; }
+    public required string Slug { get; set; }
+    public required string NameBs { get; set; }
+    public required string NameEn { get; set; }
+    public List<Product> Products { get; set; } = [];
+}
+
+public class Product
+{
+    public int Id { get; set; }
+    public int CategoryId { get; set; }
+    public Category Category { get; set; } = null!;
+    public required string Slug { get; set; }
+    public required string NameBs { get; set; }
+    public required string NameEn { get; set; }
+    public required string DescriptionBs { get; set; }
+    public required string DescriptionEn { get; set; }
+
+    // Gross price in fening (1 KM = 100 fening), 17% PDV already included.
+    public long PriceFening { get; set; }
+
+    public List<ProductVariant> Variants { get; set; } = [];
+    public List<ProductImage> Images { get; set; } = [];
+}
+
+public class ProductVariant
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public Product Product { get; set; } = null!;
+    public required string Sku { get; set; }
+    public string? Size { get; set; }
+    public string? Color { get; set; }
+
+    // Gross price in fening; null means the product's base price.
+    public long? PriceOverrideFening { get; set; }
+
+    public int Stock { get; set; }
+    public int Reserved { get; set; }
+}
+
+public class ProductImage
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public required string Url { get; set; }
+    public int SortOrder { get; set; }
+}

@@ -19,6 +19,7 @@ services:
     build: src/Shop.Api
     environment:
       ConnectionStrings__Shop: Server=sql;Database=Pijaca;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Pijaca_Dev_Passw0rd};TrustServerCertificate=True
+      Database__MigrateOnStartup: "true"
     ports:
       - "5080:8080"
     depends_on:

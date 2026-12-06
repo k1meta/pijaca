@@ -72,10 +72,10 @@ PLAN.md              this file
 
 ### Phase 1: Catalog
 
-- [ ] Entities: `Category`, `Product` (name, slug, description BS + EN, base price), `ProductVariant` (SKU, size/color, price override, `Stock`, `Reserved`), `ProductImage` (URL only)
-- [ ] EF Core migrations + seed data: ~40 products in 5 categories (clothing/outdoor shop works well with variants)
-- [ ] API: list with paging, filter by category, basic text search, product detail by slug
-- [ ] Angular: home, category page, product detail with variant picker, language toggle BS/EN
+- [x] Entities: `Category`, `Product` (name, slug, description BS + EN, base price), `ProductVariant` (SKU, size/color, price override, `Stock`, `Reserved`), `ProductImage` (URL only)
+- [x] EF Core migrations + seed data: ~40 products in 5 categories (clothing/outdoor shop works well with variants)
+- [x] API: list with paging, filter by category, basic text search, product detail by slug
+- [x] Angular: home, category page, product detail with variant picker, language toggle BS/EN
 
 **Done when:** a user can browse and view products in the browser.
 
