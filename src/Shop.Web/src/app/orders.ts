@@ -28,7 +28,7 @@ import { MoneyPipe } from './money.pipe';
                 <a [routerLink]="['/order', o.id]">{{ o.number }}</a>
                 <span class="muted small">{{ o.createdAt | date: 'dd.MM.yyyy. HH:mm' }}</span>
               </div>
-              <span class="badge" [class.in]="o.status === 'Paid'" [class.out]="o.status === 'Cancelled'">{{ i18n.status(o.status) }}</span>
+              <span class="badge" [class]="badgeClass(o.status)">{{ i18n.status(o.status) }}</span>
               <span class="price">{{ o.totalFening | money }}</span>
             </li>
           }
@@ -45,4 +45,10 @@ export class Orders {
   protected readonly i18n = inject(I18n);
   protected readonly auth = inject(Auth);
   protected readonly orders = httpResource<Order[]>(() => (this.auth.user() ? '/api/orders' : undefined));
+  protected readonly badgeClass = badgeClass;
+}
+
+/** Badge color for an order status: green when it's going well, red when it ended without a sale. */
+export function badgeClass(status: string): string {
+  return ['Paid', 'Shipped', 'Delivered'].includes(status) ? 'in' : ['Cancelled', 'Refunded'].includes(status) ? 'out' : '';
 }

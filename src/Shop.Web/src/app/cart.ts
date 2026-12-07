@@ -40,7 +40,7 @@ export interface OrderLine {
   quantity: number;
 }
 
-export type OrderStatus = 'PendingPayment' | 'Paid' | 'Cancelled';
+export type OrderStatus = 'PendingPayment' | 'Paid' | 'Shipped' | 'Delivered' | 'Cancelled' | 'Refunded';
 
 export interface Order {
   id: string;

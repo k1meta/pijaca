@@ -17,5 +17,6 @@ export const routes: Routes = [
   { path: 'orders', component: Orders },
   { path: 'login', component: Account, data: { mode: 'login' } },
   { path: 'register', component: Account, data: { mode: 'register' } },
+  { path: 'admin', loadChildren: () => import('./admin').then(m => m.adminRoutes) },
   { path: '**', redirectTo: '' },
 ];
