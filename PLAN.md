@@ -65,7 +65,7 @@ PLAN.md              this file
 - **Phase 3 (orders and admin)** is done and merged to `main` (PR #4, CI green): state machine + status history, roles and
   a seeded admin, admin API and pages, the late-payment refund case. 68 tests pass (36 of them the unit-tested
   transition table).
-- **Phase 4 (ERP and courier)** built on branch `phase-4-erp-courier`: Erp.Mock (SQLite, simulated failures, signed
+- **Phase 4 (ERP and courier)** is done and merged to `main` (PR #5, CI green): Erp.Mock (SQLite, simulated failures, signed
   webhooks, control page on :5090), outbox + resilient worker, HMAC-verified idempotent inbound webhooks with per-SKU
   versions, integration log page. Admin stock/price edits on existing products are locked; the admin ship/deliver
   buttons are gone (the courier drives them). Erp.Mock is locked down: Basic auth (`Erp:ControlPassword`) plus a
