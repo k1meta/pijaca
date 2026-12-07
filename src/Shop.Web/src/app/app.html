@@ -8,6 +8,9 @@
 
     <nav class="account">
       @if (auth.user()) {
+        @if (auth.isAdmin()) {
+          <a routerLink="/admin">{{ i18n.t('admin') }}</a>
+        }
         <a routerLink="/orders">{{ i18n.t('myOrders') }}</a>
         <button type="button" class="link" (click)="logout()">{{ i18n.t('logout') }}</button>
       } @else {

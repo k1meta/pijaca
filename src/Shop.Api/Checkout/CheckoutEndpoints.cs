@@ -84,7 +84,7 @@ public static class CheckoutEndpoints
             catch (Exception ex) // any failure (Stripe error, network, bad config) must not leave stock reserved
             {
                 log.LogError(ex, "Stripe session for order {OrderId} failed; releasing its reservation", order.Id);
-                await Reservations.CancelAndRelease(db, order.Id);
+                await Reservations.CancelAndRelease(db, order.Id, "checkout");
                 return Results.Problem("The payment provider is unavailable. Please try again.", statusCode: StatusCodes.Status502BadGateway);
             }
         });
@@ -97,7 +97,7 @@ public static class CheckoutEndpoints
             if (!DemoMode(config)) return Results.NotFound();
             var orderId = await db.Orders.Where(o => o.PublicId == publicId).Select(o => (int?)o.Id).FirstOrDefaultAsync();
             if (orderId is null) return Results.NotFound();
-            return await Reservations.MarkPaid(db, orderId.Value)
+            return await Reservations.MarkPaid(db, orderId.Value, "demo-pay")
                 ? Results.NoContent()
                 : Results.Problem("The order is no longer awaiting payment.", statusCode: StatusCodes.Status409Conflict);
         });

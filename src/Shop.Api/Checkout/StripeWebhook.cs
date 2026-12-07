@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Shop.Api.Data;
+using Shop.Api.Orders;
 using Stripe;
 using Stripe.Checkout;
 
@@ -14,6 +15,8 @@ public class ProcessedWebhookEvent
 
 public static class StripeWebhook
 {
+    const string Actor = "stripe-webhook";
+
     public static void MapStripeWebhook(this IEndpointRouteBuilder app)
     {
         app.MapPost("/webhooks/stripe", async (HttpRequest request, ShopDbContext db, IConfiguration config, ILogger<ProcessedWebhookEvent> log) =>
@@ -53,13 +56,18 @@ public static class StripeWebhook
                 log.LogWarning("Stripe event {EventId} refers to unknown order {PublicId}", stripeEvent.Id, publicId);
             else if (stripeEvent.Type == EventTypes.CheckoutSessionCompleted)
             {
-                // ponytail: if the expiry job cancelled the order first, the customer paid for released stock.
-                // Logged for now; Phase 3's admin refund button resolves it.
-                if (!await Reservations.MarkPaid(db, orderId.Value))
-                    log.LogWarning("Order {OrderId} was paid but is no longer pending; refund needed", orderId);
+                // Kept for the admin refund (Stripe refunds by payment intent).
+                await db.Orders.Where(o => o.Id == orderId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(o => o.StripePaymentIntentId, session.PaymentIntentId));
+
+                // If the expiry job cancelled the order first, the customer paid for released stock:
+                // the order is flagged for a refund in the admin order list.
+                if (!await Reservations.MarkPaid(db, orderId.Value, Actor)
+                    && await Transitions.RecordLatePayment(db, orderId.Value, Actor))
+                    log.LogWarning("Order {OrderId} was paid after it was cancelled; refund needed", orderId);
             }
             else
-                await Reservations.CancelAndRelease(db, orderId.Value);
+                await Reservations.CancelAndRelease(db, orderId.Value, Actor);
 
             await tx.CommitAsync();
             return Results.Ok();

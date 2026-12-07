@@ -24,6 +24,9 @@ services:
       Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
       Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
       Frontend__BaseUrl: http://localhost:4200
+      # Local-only admin account, seeded on startup.
+      Admin__Email: ${ADMIN_EMAIL:-admin@pijaca.local}
+      Admin__Password: ${ADMIN_PASSWORD:-Admin-Pijaca-1}
     ports:
       - "5080:8080"
     depends_on:

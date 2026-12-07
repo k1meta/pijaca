@@ -29,7 +29,10 @@ const maxPolls = 15;
             <p class="notice" role="status">{{ i18n.t('paymentPending') }}</p>
           }
         }
+        @case ('Shipped') { <p class="notice ok">{{ i18n.t('orderShipped') }}</p> }
+        @case ('Delivered') { <p class="notice ok">{{ i18n.t('orderDelivered') }}</p> }
         @case ('Cancelled') { <p class="notice bad">{{ i18n.t('orderCancelled') }}</p> }
+        @case ('Refunded') { <p class="notice">{{ i18n.t('orderRefunded') }}</p> }
       }
 
       <ul class="lines">

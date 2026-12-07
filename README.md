@@ -14,6 +14,13 @@ when `Database:MigrateOnStartup` is true (compose and Development).
 
 To run the API outside Docker: `docker compose up -d sql`, then `dotnet run --project src/Shop.Api` (also on :5080).
 
+### Admin
+
+On startup the API creates the `Admin` and `Customer` roles and an admin account from `Admin:Email` / `Admin:Password`.
+Locally (compose and Development) this is **admin@pijaca.local / Admin-Pijaca-1**. Log in and open "Administracija"
+(`/admin`): order list with filters, order detail with status history and ship / deliver / refund, product editing
+and a stock view.
+
 ### Payments
 
 **Demo mode (default).** With no `Stripe:SecretKey` configured, checkout skips Stripe: it reserves the stock and opens
@@ -52,3 +59,9 @@ dotnet test    # needs Docker: integration tests start their own SQL Server cont
   session expires, or through a background job if that webhook never arrives.
 - The cart lives on the server, keyed by the account or an anonymous `cart_id` cookie; a guest cart merges into the
   account cart on login.
+- Order status changes only through `Transitions.Move`: it checks the life cycle table on `Order`
+  (`PendingPayment → Paid → Shipped → Delivered`, `Cancelled`, `Refunded`), changes the status with a conditional
+  `UPDATE ... WHERE Status = @from` and writes an `OrderStatusChanges` row (who/what, when) in the same transaction.
+- A payment that arrives after the expiry job cancelled the order is recorded and flagged "needs refund" for the admin.
+  Refunds go through the Stripe refund API with an idempotency key; a refund before shipping puts the items back in stock.
+- A database check constraint keeps `Stock >= Reserved`, so an admin stock edit can't undercut open orders.

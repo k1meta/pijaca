@@ -23,6 +23,9 @@ public class Product
     // Gross price in fening (1 KM = 100 fening), 17% PDV already included.
     public long PriceFening { get; set; }
 
+    // "Deleted" in admin. Ordered variants can't be deleted, so a product is hidden instead (global query filter).
+    public bool IsHidden { get; set; }
+
     public List<ProductVariant> Variants { get; set; } = [];
     public List<ProductImage> Images { get; set; } = [];
 }

@@ -42,7 +42,7 @@ public class ExpireUnpaidOrders(IServiceScopeFactory scopes, ILogger<ExpireUnpai
 
         var released = 0;
         foreach (var id in ids)
-            if (await Reservations.CancelAndRelease(db, id)) released++;
+            if (await Reservations.CancelAndRelease(db, id, "expiry-job")) released++;
         return released;
     }
 }
