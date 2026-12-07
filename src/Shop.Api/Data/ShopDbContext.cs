@@ -5,6 +5,7 @@ using Shop.Api.Cart;
 using Shop.Api.Catalog;
 using Shop.Api.Checkout;
 using Shop.Api.Orders;
+using Shop.Api.Sync;
 
 namespace Shop.Api.Data;
 
@@ -24,6 +25,8 @@ public class ShopDbContext(DbContextOptions<ShopDbContext> options) : IdentityDb
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<OrderStatusChange> OrderStatusChanges => Set<OrderStatusChange>();
     public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<InboundWebhook> InboundWebhooks => Set<InboundWebhook>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -108,6 +111,24 @@ public class ShopDbContext(DbContextOptions<ShopDbContext> options) : IdentityDb
         {
             e.HasKey(x => x.EventId);
             e.Property(x => x.EventId).HasMaxLength(255);
+        });
+
+        b.Entity<OutboxMessage>(e =>
+        {
+            e.Property(x => x.Type).HasMaxLength(50);
+            e.Property(x => x.Key).HasMaxLength(100);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.LastError).HasMaxLength(1000);
+            e.HasIndex(x => new { x.Status, x.NextAttemptAt }); // the outbox worker's query
+        });
+
+        b.Entity<InboundWebhook>(e =>
+        {
+            e.Property(x => x.EventId).HasMaxLength(255);
+            e.HasIndex(x => x.EventId).IsUnique();
+            e.Property(x => x.Type).HasMaxLength(50);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Error).HasMaxLength(500);
         });
     }
 }

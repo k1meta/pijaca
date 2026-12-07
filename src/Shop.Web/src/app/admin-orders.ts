@@ -94,7 +94,7 @@ export class AdminOrders {
   }
 }
 
-/** /admin/orders/:id: lines, status history and the life-cycle buttons the server says are allowed now. */
+/** /admin/orders/:id: lines, status history and the actions the server says are allowed now (refund). */
 @Component({
   selector: 'app-admin-order',
   imports: [RouterLink, MoneyPipe, DatePipe],
@@ -116,6 +116,7 @@ export class AdminOrders {
           <button class="btn" type="button" [disabled]="busy()" (click)="act(a)">{{ i18n.t(a) }}</button>
         }
       </div>
+      @if (o.status === 'Paid' || o.status === 'Shipped') { <p class="muted small">{{ i18n.t('shippingByCourier') }}</p> }
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
       <h2>{{ i18n.t('products') }}</h2>

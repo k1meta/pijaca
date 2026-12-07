@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Shop.Api.Data;
 using Shop.Api.Orders;
+using Shop.Api.Sync;
 
 namespace Shop.Api.Checkout;
 
@@ -18,7 +19,8 @@ public static class Reservations
             .ExecuteUpdateAsync(s => s.SetProperty(v => v.Reserved, v => v.Reserved + quantity)) == 1;
 
     /// <summary>
-    /// PendingPayment to Paid: the reservation becomes a stock decrement and the ordered items leave the cart.
+    /// PendingPayment to Paid: the reservation becomes a stock decrement, the ordered items leave the cart,
+    /// and the order is queued for the ERP (outbox), all in one transaction.
     /// Returns false when the order was no longer pending (already paid or already cancelled).
     /// </summary>
     public static Task<bool> MarkPaid(ShopDbContext db, int orderId, string changedBy) => Transitions.InTransaction(db, async () =>
@@ -34,6 +36,7 @@ public static class Reservations
         var cartId = await db.Orders.Where(o => o.Id == orderId).Select(o => o.CartId).SingleAsync();
         var variantIds = lines.Select(l => l.VariantId).ToList();
         await db.CartItems.Where(i => i.CartId == cartId && variantIds.Contains(i.VariantId)).ExecuteDeleteAsync();
+        await ErpOutbox.Enqueue(db, orderId);
         return true;
     });
 

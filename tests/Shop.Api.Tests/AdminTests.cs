@@ -94,18 +94,21 @@ public class AdminTests(ApiFactory factory)
         await PayByWebhook(order);
         var admin = await AdminClient();
 
-        var shipped = await Act(admin, order.Id, "ship");
-        Assert.Equal("Shipped", shipped.Status);
-        Assert.Equal(["deliver"], shipped.Actions);
-        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"/api/admin/orders/{order.Id}/ship", null)).StatusCode);
+        Assert.Equal(["refund"], (await admin.GetFromJsonAsync<AdminOrderDetail>($"/api/admin/orders/{order.Id}"))!.Actions);
 
-        Assert.Equal("Delivered", (await Act(admin, order.Id, "deliver")).Status);
+        // The courier reports shipping and delivery; the admin has no buttons for those.
+        var number = Order.FormatNumber(order.Id);
+        foreach (var status in new[] { "InTransit", "Delivered" })
+            (await factory.SendErpWebhook(new { id = $"ship-{order.Id}-{status}", type = "shipment.status", orderNumber = number, status }))
+                .EnsureSuccessStatusCode();
+        Assert.Equal("Delivered", (await admin.GetFromJsonAsync<AdminOrderDetail>($"/api/admin/orders/{order.Id}"))!.Status);
+
         var refunded = await Act(admin, order.Id, "refund");
 
         Assert.Equal("Refunded", refunded.Status);
         Assert.Empty(refunded.Actions);
         Assert.Equal(["Paid", "Shipped", "Delivered", "Refunded"], refunded.History.Select(h => h.To));
-        Assert.Equal(["stripe-webhook", ApiFactory.AdminEmail, ApiFactory.AdminEmail, ApiFactory.AdminEmail],
+        Assert.Equal(["stripe-webhook", "courier-webhook", "courier-webhook", ApiFactory.AdminEmail],
             refunded.History.Select(h => h.ChangedBy));
         Assert.Contains($"pi_test_{order.Id}", factory.StripeRefunds);
         Assert.Equal((3, 0), await StockOf(variantId)); // a return after delivery doesn't restock
@@ -133,8 +136,7 @@ public class AdminTests(ApiFactory factory)
         var order = await Checkout(variantId, 1);
         var admin = await AdminClient();
 
-        foreach (var action in new[] { "ship", "deliver", "refund" })
-            Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"/api/admin/orders/{order.Id}/{action}", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"/api/admin/orders/{order.Id}/refund", null)).StatusCode);
         Assert.Equal(OrderStatus.PendingPayment, await factory.WithDb(db => db.Orders.Where(o => o.Id == order.Id).Select(o => o.Status).SingleAsync()));
     }
 
@@ -174,10 +176,16 @@ public class AdminTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/admin/products", body)).StatusCode); // same slug
         Assert.Equal(HttpStatusCode.OK, (await factory.CreateClient().GetAsync("/api/products/admin-test-kapa")).StatusCode);
 
-        var edited = product with { PriceFening = 3000, Variants = [product.Variants[0] with { Stock = 9 }] };
+        // The ERP owns stock and prices: on an existing product they are ignored, the rest is saved.
+        var edited = product with
+        {
+            NameEn = "Test beanie", PriceFening = 3000, Variants = [product.Variants[0] with { Stock = 9, PriceOverrideFening = 100 }],
+        };
         var updated = (await (await admin.PutAsJsonAsync($"/api/admin/products/{product.Id}", edited)).Content.ReadFromJsonAsync<AdminProduct>())!;
-        Assert.Equal(3000, updated.PriceFening);
-        Assert.Equal(9, updated.Variants[0].Stock);
+        Assert.Equal("Test beanie", updated.NameEn);
+        Assert.Equal(2500, updated.PriceFening);
+        Assert.Equal(4, updated.Variants[0].Stock);
+        Assert.Null(updated.Variants[0].PriceOverrideFening);
         Assert.Equal(HttpStatusCode.BadRequest,
             (await admin.PutAsJsonAsync($"/api/admin/products/{product.Id}", edited with { Variants = [] })).StatusCode);
 

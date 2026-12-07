@@ -27,6 +27,9 @@ services:
       # Local-only admin account, seeded on startup.
       Admin__Email: ${ADMIN_EMAIL:-admin@pijaca.local}
       Admin__Password: ${ADMIN_PASSWORD:-Admin-Pijaca-1}
+      # Shared with erp-mock, signs both directions; the default is for this local stack only.
+      Erp__BaseUrl: http://erp-mock:8080
+      Erp__WebhookSecret: ${ERP_WEBHOOK_SECRET:-pijaca-dev-erp-secret}
     ports:
       - "5080:8080"
     depends_on:
@@ -35,5 +38,12 @@ services:
 
   erp-mock:
     build: src/Erp.Mock
+    environment:
+      Shop__BaseUrl: http://shop-api:8080
+      Shop__WebhookSecret: ${ERP_WEBHOOK_SECRET:-pijaca-dev-erp-secret}
+      # About 30% of orders fail (500, or saved but answered too late) to show the outbox retrying.
+      Erp__FailureRate: "0.3"
+      # Basic auth for the control page (user "erp"); local-only default.
+      Erp__ControlPassword: ${ERP_CONTROL_PASSWORD:-erp-dev-password}
     ports:
       - "5090:8080"
