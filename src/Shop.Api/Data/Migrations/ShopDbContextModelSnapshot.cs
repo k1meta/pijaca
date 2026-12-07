@@ -314,6 +314,9 @@ namespace Shop.Api.Data.Migrations
                         .HasColumnType("nvarchar(2000)")
                         .UseCollation("Latin1_General_100_CI_AI");
 
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("bit");
+
                     b.Property<string>("NameBs")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -412,7 +415,7 @@ namespace Shop.Api.Data.Migrations
 
                     b.ToTable("ProductVariants", t =>
                         {
-                            t.HasCheckConstraint("CK_ProductVariants_Stock", "[Stock] >= 0 AND [Reserved] >= 0");
+                            t.HasCheckConstraint("CK_ProductVariants_Stock", "[Stock] >= [Reserved] AND [Reserved] >= 0");
                         });
                 });
 
@@ -459,6 +462,10 @@ namespace Shop.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("StripePaymentIntentId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<string>("StripeSessionId")
                         .HasMaxLength(255)
@@ -540,6 +547,45 @@ namespace Shop.Api.Data.Migrations
                     b.HasIndex("VariantId");
 
                     b.ToTable("OrderLines");
+                });
+
+            modelBuilder.Entity("Shop.Api.Orders.OrderStatusChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("From")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("To")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("OrderStatusChanges");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -656,6 +702,15 @@ namespace Shop.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Shop.Api.Orders.OrderStatusChange", b =>
+                {
+                    b.HasOne("Shop.Api.Orders.Order", null)
+                        .WithMany("History")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Shop.Api.Cart.ShoppingCart", b =>
                 {
                     b.Navigation("Items");
@@ -675,6 +730,8 @@ namespace Shop.Api.Data.Migrations
 
             modelBuilder.Entity("Shop.Api.Orders.Order", b =>
                 {
+                    b.Navigation("History");
+
                     b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618

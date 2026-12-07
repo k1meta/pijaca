@@ -21,13 +21,9 @@ public static class Reservations
     /// PendingPayment to Paid: the reservation becomes a stock decrement and the ordered items leave the cart.
     /// Returns false when the order was no longer pending (already paid or already cancelled).
     /// </summary>
-    public static Task<bool> MarkPaid(ShopDbContext db, int orderId) => InTransaction(db, async () =>
+    public static Task<bool> MarkPaid(ShopDbContext db, int orderId, string changedBy) => Transitions.InTransaction(db, async () =>
     {
-        var now = DateTime.UtcNow;
-        var moved = await db.Orders
-            .Where(o => o.Id == orderId && o.Status == OrderStatus.PendingPayment)
-            .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OrderStatus.Paid).SetProperty(o => o.PaidAt, now));
-        if (moved == 0) return false;
+        if (!await Transitions.Move(db, orderId, OrderStatus.PendingPayment, OrderStatus.Paid, changedBy)) return false;
 
         var lines = await Lines(db, orderId);
         foreach (var (variantId, quantity) in lines)
@@ -42,12 +38,9 @@ public static class Reservations
     });
 
     /// <summary>PendingPayment to Cancelled, releasing the reservation. Returns false when the order was no longer pending.</summary>
-    public static Task<bool> CancelAndRelease(ShopDbContext db, int orderId) => InTransaction(db, async () =>
+    public static Task<bool> CancelAndRelease(ShopDbContext db, int orderId, string changedBy) => Transitions.InTransaction(db, async () =>
     {
-        var moved = await db.Orders
-            .Where(o => o.Id == orderId && o.Status == OrderStatus.PendingPayment)
-            .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OrderStatus.Cancelled));
-        if (moved == 0) return false;
+        if (!await Transitions.Move(db, orderId, OrderStatus.PendingPayment, OrderStatus.Cancelled, changedBy)) return false;
 
         foreach (var (variantId, quantity) in await Lines(db, orderId))
             await db.ProductVariants.Where(v => v.Id == variantId)
@@ -55,18 +48,18 @@ public static class Reservations
         return true;
     });
 
+    /// <summary>Paid to Refunded before shipping: the sold items go back into stock.</summary>
+    public static Task<bool> RefundAndRestock(ShopDbContext db, int orderId, string changedBy) => Transitions.InTransaction(db, async () =>
+    {
+        if (!await Transitions.Move(db, orderId, OrderStatus.Paid, OrderStatus.Refunded, changedBy)) return false;
+
+        foreach (var (variantId, quantity) in await Lines(db, orderId))
+            await db.ProductVariants.Where(v => v.Id == variantId)
+                .ExecuteUpdateAsync(s => s.SetProperty(v => v.Stock, v => v.Stock + quantity));
+        return true;
+    });
+
     static async Task<List<(int VariantId, int Quantity)>> Lines(ShopDbContext db, int orderId) =>
         (await db.OrderLines.Where(l => l.OrderId == orderId).Select(l => new { l.VariantId, l.Quantity }).ToListAsync())
         .Select(l => (l.VariantId, l.Quantity)).ToList();
-
-    // Joins the caller's transaction (the webhook's, with its idempotency insert) or opens its own.
-    static async Task<bool> InTransaction(ShopDbContext db, Func<Task<bool>> work)
-    {
-        if (db.Database.CurrentTransaction is not null) return await work();
-
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var result = await work();
-        await tx.CommitAsync();
-        return result;
-    }
 }

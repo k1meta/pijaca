@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -15,12 +16,17 @@ namespace Shop.Api.Tests;
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string WebhookSecret = "whsec_test_secret";
+    public const string AdminEmail = "admin@pijaca.test";
+    public const string AdminPassword = "Admin-Test-1";
 
     readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
     readonly FakeStripe _stripe = new();
 
     /// <summary>When true, every Stripe API call fails with a 500.</summary>
     public bool StripeFails { get => _stripe.Fail; set => _stripe.Fail = value; }
+
+    /// <summary>Payment intents refunded through the fake Stripe API.</summary>
+    public IReadOnlyCollection<string> StripeRefunds => _stripe.Refunds;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -30,6 +36,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Stripe:SecretKey", "sk_test_fake"); // the real client is replaced below; an empty key means demo mode
         builder.UseSetting("Stripe:WebhookSecret", WebhookSecret);
         builder.UseSetting("Frontend:BaseUrl", "http://shop.test");
+        builder.UseSetting("Admin:Email", AdminEmail);
+        builder.UseSetting("Admin:Password", AdminPassword);
         builder.ConfigureTestServices(services => services.AddSingleton<IStripeClient>(
             new StripeClient("sk_test_fake", httpClient: new SystemNetHttpClient(new HttpClient(_stripe), maxNetworkRetries: 0))));
     }
@@ -52,25 +60,36 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     Task IAsyncLifetime.DisposeAsync() => _sql.DisposeAsync().AsTask();
 
-    // Answers "create checkout session" with a new session ID each time.
+    // Answers "create checkout session" with a new session ID each time, and records refunds.
     class FakeStripe : HttpMessageHandler
     {
         int _sessions;
         public bool Fail { get; set; }
+        public ConcurrentQueue<string> Refunds { get; } = new();
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             if (Fail)
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError)
                 {
                     Content = new StringContent("""{"error":{"type":"api_error","message":"fake outage"}}"""),
-                });
+                };
+
+            if (request.RequestUri!.AbsolutePath == "/v1/refunds")
+            {
+                var form = System.Web.HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(ct));
+                Refunds.Enqueue(form["payment_intent"]!);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"id":"re_test","object":"refund","status":"succeeded"}"""),
+                };
+            }
 
             var id = $"cs_test_{Interlocked.Increment(ref _sessions)}";
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent($$"""{"id":"{{id}}","object":"checkout.session","url":"https://checkout.stripe.test/{{id}}"}"""),
-            });
+            };
         }
     }
 }

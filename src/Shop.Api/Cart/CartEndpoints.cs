@@ -43,7 +43,7 @@ public static class CartEndpoints
                 {
                     ["quantity"] = [$"Quantity must be between 0 and {MaxQuantity}."],
                 });
-            if (!await db.ProductVariants.AnyAsync(v => v.Id == variantId))
+            if (!await db.ProductVariants.AnyAsync(v => v.Id == variantId && !v.Product.IsHidden))
                 return Results.NotFound();
 
             var cart = (await GetCart(http, db, create: true))!;

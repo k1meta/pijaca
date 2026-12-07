@@ -22,6 +22,7 @@ public class ShopDbContext(DbContextOptions<ShopDbContext> options) : IdentityDb
     public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<OrderStatusChange> OrderStatusChanges => Set<OrderStatusChange>();
     public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -38,6 +39,7 @@ public class ShopDbContext(DbContextOptions<ShopDbContext> options) : IdentityDb
 
         b.Entity<Product>(e =>
         {
+            e.HasQueryFilter(x => !x.IsHidden); // hidden products are gone from the storefront; admin uses IgnoreQueryFilters
             e.Property(x => x.Slug).HasMaxLength(150);
             e.HasIndex(x => x.Slug).IsUnique();
             e.Property(x => x.NameBs).HasMaxLength(150).UseCollation(SearchCollation);
@@ -52,7 +54,8 @@ public class ShopDbContext(DbContextOptions<ShopDbContext> options) : IdentityDb
             e.HasIndex(x => x.Sku).IsUnique();
             e.Property(x => x.Size).HasMaxLength(20);
             e.Property(x => x.Color).HasMaxLength(50);
-            e.ToTable(t => t.HasCheckConstraint("CK_ProductVariants_Stock", "[Stock] >= 0 AND [Reserved] >= 0"));
+            // Stock >= Reserved: payment turns a reservation into a stock decrement, which must never go negative.
+            e.ToTable(t => t.HasCheckConstraint("CK_ProductVariants_Stock", "[Stock] >= [Reserved] AND [Reserved] >= 0"));
         });
 
         b.Entity<ProductImage>(e => e.Property(x => x.Url).HasMaxLength(500));
@@ -77,7 +80,17 @@ public class ShopDbContext(DbContextOptions<ShopDbContext> options) : IdentityDb
             e.HasIndex(x => x.UserId);
             e.Property(x => x.StripeSessionId).HasMaxLength(255);
             e.HasIndex(x => x.StripeSessionId).IsUnique();
+            e.Property(x => x.StripePaymentIntentId).HasMaxLength(255);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.OrderId);
+            e.HasMany(x => x.History).WithOne().HasForeignKey(x => x.OrderId);
+        });
+
+        b.Entity<OrderStatusChange>(e =>
+        {
+            e.Property(x => x.From).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.To).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ChangedBy).HasMaxLength(256);
+            e.Property(x => x.Note).HasMaxLength(500);
         });
 
         b.Entity<OrderLine>(e =>
