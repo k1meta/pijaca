@@ -61,8 +61,8 @@ PLAN.md              this file
 
 ## Where we left off (2026-12-07)
 
-- Phases 0, 1 and 2 are done and merged to `main` (PRs #1 and #2). CI is green.
-- **Phase 3 (orders and admin)** is built on branch `phase-3-orders-admin`: state machine + status history, roles and
+- Phases 0, 1 and 2 are done and merged to `main` (PRs #1, #2 and #3). CI is green.
+- **Phase 3 (orders and admin)** is done and merged to `main` (PR #4, CI green): state machine + status history, roles and
   a seeded admin, admin API and pages, the late-payment refund case. 68 tests pass (36 of them the unit-tested
   transition table). Next: Phase 4, ERP and courier integration; it should lock admin stock/price editing once the
   ERP owns them.
