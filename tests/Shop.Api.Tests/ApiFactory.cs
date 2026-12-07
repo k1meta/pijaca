@@ -27,6 +27,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Shop", _sql.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "true");
+        builder.UseSetting("Stripe:SecretKey", "sk_test_fake"); // the real client is replaced below; an empty key means demo mode
         builder.UseSetting("Stripe:WebhookSecret", WebhookSecret);
         builder.UseSetting("Frontend:BaseUrl", "http://shop.test");
         builder.ConfigureTestServices(services => services.AddSingleton<IStripeClient>(

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Shop.Api.Cart;
 using Shop.Api.Checkout;
@@ -146,6 +147,41 @@ public class CheckoutTests(ApiFactory factory)
         {
             factory.StripeFails = false;
         }
+    }
+
+    [Fact]
+    public async Task Without_a_Stripe_key_the_demo_payment_pays_the_order_once()
+    {
+        var variantId = await PrepareVariant(7, stock: 5);
+        using var demo = factory.WithWebHostBuilder(b => b.UseSetting("Stripe:SecretKey", ""));
+        var client = demo.CreateClient();
+
+        var checkout = await AddAndCheckout(client, variantId, 2);
+        checkout.EnsureSuccessStatusCode();
+        var url = (await checkout.Content.ReadFromJsonAsync<CheckoutResponse>())!.Url;
+        Assert.StartsWith("/order/", url);
+        var publicId = url["/order/".Length..url.IndexOf('?')];
+        Assert.Equal((5, 2), await StockOf(variantId));
+
+        var first = await client.PostAsync($"/api/orders/{publicId}/demo-pay", null);
+        var second = await client.PostAsync($"/api/orders/{publicId}/demo-pay", null);
+
+        Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal((3, 0), await StockOf(variantId));
+        Assert.Empty((await client.GetFromJsonAsync<CartDto>("/api/cart"))!.Lines);
+    }
+
+    [Fact]
+    public async Task Demo_payment_is_off_when_Stripe_is_configured()
+    {
+        var variantId = await PrepareVariant(8, stock: 5);
+        var order = await OrderBySession(await SessionId(await AddAndCheckout(factory.CreateClient(), variantId, 1)));
+
+        var response = await factory.CreateClient().PostAsync($"/api/orders/{order.PublicId}/demo-pay", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(OrderStatus.PendingPayment, (await OrderBySession(order.StripeSessionId!)).Status);
     }
 
     [Fact]

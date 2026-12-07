@@ -1,5 +1,6 @@
-import { Component, computed, effect, inject, input } from '@angular/core';
-import { httpResource } from '@angular/common/http';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { HttpClient, httpResource } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { Cart, Order } from './cart';
 import { I18n } from './i18n';
@@ -8,7 +9,7 @@ import { MoneyPipe } from './money.pipe';
 const pollEveryMs = 2000;
 const maxPolls = 15;
 
-/** Order confirmation (/order/:id), Stripe's success URL. */
+/** Order confirmation (/order/:id), Stripe's success URL. With ?demo=1 (no Stripe configured) it takes a demo payment. */
 @Component({
   selector: 'app-order',
   imports: [RouterLink, MoneyPipe],
@@ -18,7 +19,16 @@ const maxPolls = 15;
       <h1>{{ i18n.t('order') }} {{ o.number }}</h1>
       @switch (o.status) {
         @case ('Paid') { <p class="notice ok">{{ i18n.t('thanks') }} {{ i18n.t('confirmationSent') }} {{ o.email }}.</p> }
-        @case ('PendingPayment') { <p class="notice" role="status">{{ i18n.t('paymentPending') }}</p> }
+        @case ('PendingPayment') {
+          @if (demo()) {
+            <div class="notice">
+              <p>{{ i18n.t('demoPayment') }}</p>
+              <button class="btn" type="button" [disabled]="paying()" (click)="pay()">{{ i18n.t('payDemo') }}</button>
+            </div>
+          } @else {
+            <p class="notice" role="status">{{ i18n.t('paymentPending') }}</p>
+          }
+        }
         @case ('Cancelled') { <p class="notice bad">{{ i18n.t('orderCancelled') }}</p> }
       }
 
@@ -48,8 +58,11 @@ const maxPolls = 15;
 })
 export class OrderPage {
   readonly id = input.required<string>();
+  readonly demo = input<string>();
   protected readonly i18n = inject(I18n);
+  protected readonly paying = signal(false);
   private readonly cart = inject(Cart);
+  private readonly http = inject(HttpClient);
 
   protected readonly order = httpResource<Order>(() => `/api/orders/${encodeURIComponent(this.id())}`);
   protected readonly notFound = computed(() => (this.order.error() as { status?: number } | undefined)?.status === 404);
@@ -60,12 +73,23 @@ export class OrderPage {
     effect(onCleanup => {
       if (!this.order.hasValue()) return;
       if (this.order.value().status === 'Paid') this.cart.reload(); // the webhook emptied the cart
-      if (this.order.value().status !== 'PendingPayment' || this.polls >= maxPolls) return;
+      if (this.order.value().status !== 'PendingPayment' || this.demo() || this.polls >= maxPolls) return;
       const timer = setTimeout(() => {
         this.polls++;
         this.order.reload();
       }, pollEveryMs);
       onCleanup(() => clearTimeout(timer));
     });
+  }
+
+  protected async pay(): Promise<void> {
+    this.paying.set(true);
+    try {
+      await firstValueFrom(this.http.post(`/api/orders/${encodeURIComponent(this.id())}/demo-pay`, null));
+    } catch {
+      // 409: no longer pending (paid in another tab, or expired); the reload below shows the real status
+    }
+    this.paying.set(false);
+    this.order.reload();
   }
 }

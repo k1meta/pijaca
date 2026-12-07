@@ -20,7 +20,7 @@ builder.Services.AddDbContext<ShopDbContext>(o => o
 builder.Services.AddAuthorization();
 builder.Services.AddIdentityApiEndpoints<IdentityUser>().AddEntityFrameworkStores<ShopDbContext>();
 
-// Resolved on first checkout, so the app starts without Stripe keys (catalog-only dev, CI).
+// Resolved only when a checkout goes to Stripe; with no Stripe:SecretKey the shop runs in demo-payment mode.
 builder.Services.AddSingleton<IStripeClient>(sp => new StripeClient(sp.GetRequiredService<IConfiguration>()["Stripe:SecretKey"]));
 builder.Services.AddHostedService<ExpireUnpaidOrders>();
 
