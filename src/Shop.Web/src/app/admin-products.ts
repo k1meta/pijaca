@@ -106,7 +106,10 @@ const blankVariant = (): FormVariant => ({ id: null, sku: '', size: '', color: '
 const toKm = (fening: number) => fening / 100;
 const toFening = (km: number) => Math.round(km * 100);
 
-/** /admin/products/new and /admin/products/:id. Variants can be added and edited, not removed (orders reference them). */
+/**
+ * /admin/products/new and /admin/products/:id. Variants can be added and edited, not removed (orders reference them).
+ * Stock and prices are entered only for new products and variants; after that the ERP owns them and the API ignores them.
+ */
 @Component({
   selector: 'app-admin-product-form',
   imports: [FormsModule, RouterLink],
@@ -119,6 +122,7 @@ const toFening = (km: number) => Math.round(km * 100);
           <label>{{ i18n.t('nameBs') }} <input name="nameBs" [(ngModel)]="m.nameBs" required maxlength="150" /></label>
           <label>{{ i18n.t('nameEn') }} <input name="nameEn" [(ngModel)]="m.nameEn" required maxlength="150" /></label>
         </div>
+        @if (m.id) { <p class="notice">{{ i18n.t('erpManaged') }}</p> }
         <div class="row">
           <label>{{ i18n.t('slug') }} <input name="slug" [(ngModel)]="m.slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="150" /></label>
           <label>{{ i18n.t('category') }}
@@ -128,7 +132,7 @@ const toFening = (km: number) => Math.round(km * 100);
               }
             </select>
           </label>
-          <label>{{ i18n.t('priceKm') }} <input name="price" type="number" min="0.01" step="0.01" [(ngModel)]="m.priceKm" required /></label>
+          <label>{{ i18n.t('priceKm') }} <input name="price" type="number" min="0.01" step="0.01" [(ngModel)]="m.priceKm" required [disabled]="!!m.id" /></label>
         </div>
         <label>{{ i18n.t('descriptionBs') }} <textarea name="descBs" rows="4" [(ngModel)]="m.descriptionBs" required maxlength="2000"></textarea></label>
         <label>{{ i18n.t('descriptionEn') }} <textarea name="descEn" rows="4" [(ngModel)]="m.descriptionEn" required maxlength="2000"></textarea></label>
@@ -147,8 +151,8 @@ const toFening = (km: number) => Math.round(km * 100);
                   <td><input [name]="'sku' + i" [(ngModel)]="v.sku" required maxlength="50" aria-label="SKU" /></td>
                   <td><input [name]="'size' + i" [(ngModel)]="v.size" maxlength="20" [attr.aria-label]="i18n.t('size')" /></td>
                   <td><input [name]="'color' + i" [(ngModel)]="v.color" maxlength="50" [attr.aria-label]="i18n.t('color')" /></td>
-                  <td><input [name]="'override' + i" type="number" min="0.01" step="0.01" [(ngModel)]="v.overrideKm" [attr.aria-label]="i18n.t('priceOverrideKm')" /></td>
-                  <td><input [name]="'stock' + i" type="number" [min]="v.reserved" step="1" [(ngModel)]="v.stock" required [attr.aria-label]="i18n.t('stock')" /></td>
+                  <td><input [name]="'override' + i" type="number" min="0.01" step="0.01" [(ngModel)]="v.overrideKm" [disabled]="!!v.id" [attr.aria-label]="i18n.t('priceOverrideKm')" /></td>
+                  <td><input [name]="'stock' + i" type="number" [min]="v.reserved" step="1" [(ngModel)]="v.stock" required [disabled]="!!v.id" [attr.aria-label]="i18n.t('stock')" /></td>
                   <td class="num">{{ v.reserved }}</td>
                 </tr>
               }

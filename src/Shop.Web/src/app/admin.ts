@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { CanActivateFn, Router, RouterLink, RouterLinkActive, RouterOutlet, Routes } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AdminIntegration } from './admin-integration';
 import { AdminOrder, AdminOrders } from './admin-orders';
 import { AdminProductForm, AdminProducts } from './admin-products';
 import { User } from './auth';
@@ -27,7 +28,8 @@ export interface StatusChange {
   at: string;
 }
 
-export type OrderAction = 'ship' | 'deliver' | 'refund';
+// Shipped and Delivered come from the courier, so refund is the only admin action.
+export type OrderAction = 'refund';
 
 export interface AdminOrderDetail extends Omit<AdminOrderListItem, 'id'> {
   id: number;
@@ -64,6 +66,33 @@ export interface AdminProduct {
   variants: AdminVariant[];
 }
 
+export interface OutboxMessage {
+  id: number;
+  type: string;
+  key: string;
+  status: 'Pending' | 'Sent' | 'Failed';
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  nextAttemptAt: string;
+  sentAt: string | null;
+}
+
+export interface InboundWebhook {
+  id: number;
+  eventId: string;
+  type: string;
+  status: 'Processed' | 'Rejected';
+  error: string | null;
+  payload: string;
+  receivedAt: string;
+}
+
+export interface IntegrationLog {
+  outbox: OutboxMessage[];
+  inbound: InboundWebhook[];
+}
+
 /** The server enforces the Admin role on /api/admin; this only keeps other users out of the pages. */
 const adminGuard: CanActivateFn = async (_, state) => {
   const router = inject(Router);
@@ -89,6 +118,7 @@ export function problemText(e: unknown, fallback: string): string {
     <nav class="tabs">
       <a routerLink="orders" routerLinkActive="active">{{ i18n.t('orders') }}</a>
       <a routerLink="products" routerLinkActive="active">{{ i18n.t('products') }}</a>
+      <a routerLink="integration" routerLinkActive="active">{{ i18n.t('integration') }}</a>
     </nav>
     <router-outlet />
   `,
@@ -109,6 +139,7 @@ export const adminRoutes: Routes = [
       { path: 'products', component: AdminProducts },
       { path: 'products/new', component: AdminProductForm },
       { path: 'products/:id', component: AdminProductForm },
+      { path: 'integration', component: AdminIntegration },
     ],
   },
 ];

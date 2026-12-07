@@ -88,8 +88,7 @@ const strings = {
   paidAt: ['Plaćeno', 'Paid at'],
   history: ['Historija statusa', 'Status history'],
   changedBy: ['Promijenio', 'Changed by'],
-  ship: ['Označi kao poslano', 'Mark shipped'],
-  deliver: ['Označi kao isporučeno', 'Mark delivered'],
+  shippingByCourier: ['Slanje i isporuku javlja kurir.', 'Shipping and delivery are reported by the courier.'],
   refund: ['Vrati novac', 'Refund'],
   confirmRefund: ['Vratiti novac za ovu narudžbu?', 'Refund this order?'],
   back: ['Nazad', 'Back'],
@@ -115,6 +114,18 @@ const strings = {
   stock: ['Stanje', 'Stock'],
   reserved: ['Rezervisano', 'Reserved'],
   filter: ['Filtriraj', 'Filter'],
+  erpManaged: ['Stanje i cijene postojećih artikala vodi ERP; ovdje se ne mijenjaju.', 'The ERP manages stock and prices of existing items; they can\'t be changed here.'],
+  integration: ['Integracija', 'Integration'],
+  outbox: ['Narudžbe poslane u ERP', 'Orders sent to the ERP'],
+  inbound: ['Primljeni webhookovi (ERP i kurir)', 'Webhooks received (ERP and courier)'],
+  attempts: ['Pokušaji', 'Attempts'],
+  lastError: ['Zadnja greška', 'Last error'],
+  nextAttempt: ['Sljedeći pokušaj', 'Next attempt'],
+  retry: ['Pokušaj ponovo', 'Retry'],
+  refresh: ['Osvježi', 'Refresh'],
+  eventType: ['Vrsta', 'Type'],
+  details: ['Detalji', 'Details'],
+  nothingYet: ['Još ništa.', 'Nothing yet.'],
 } satisfies Record<string, [string, string]>;
 
 const statuses: Record<string, [string, string]> = {
@@ -124,6 +135,12 @@ const statuses: Record<string, [string, string]> = {
   Delivered: ['Isporučeno', 'Delivered'],
   Cancelled: ['Otkazano', 'Cancelled'],
   Refunded: ['Novac vraćen', 'Refunded'],
+  // Integration log
+  Pending: ['Na čekanju', 'Pending'],
+  Sent: ['Poslano', 'Sent'],
+  Failed: ['Neuspjelo', 'Failed'],
+  Processed: ['Obrađeno', 'Processed'],
+  Rejected: ['Odbijeno', 'Rejected'],
 };
 
 const colors: Record<string, [string, string]> = {

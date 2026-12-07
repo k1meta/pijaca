@@ -162,6 +162,7 @@ button.link { border: 0; background: none; padding: 0; font: inherit; color: var
 .table th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 .table .num { text-align: right; white-space: nowrap; }
 .table input { width: 100%; min-width: 4rem; }
+.table code { word-break: break-all; } // integration log payloads
 .stock { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
 .stock .bad { color: var(--bad); }
 .form.wide { max-width: 900px; align-items: stretch; }
