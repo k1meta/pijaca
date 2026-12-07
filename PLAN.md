@@ -64,8 +64,14 @@ PLAN.md              this file
 - Phases 0, 1 and 2 are done and merged to `main` (PRs #1, #2 and #3). CI is green.
 - **Phase 3 (orders and admin)** is done and merged to `main` (PR #4, CI green): state machine + status history, roles and
   a seeded admin, admin API and pages, the late-payment refund case. 68 tests pass (36 of them the unit-tested
-  transition table). Next: Phase 4, ERP and courier integration; it should lock admin stock/price editing once the
-  ERP owns them.
+  transition table).
+- **Phase 4 (ERP and courier)** built on branch `phase-4-erp-courier`: Erp.Mock (SQLite, simulated failures, signed
+  webhooks, control page on :5090), outbox + resilient worker, HMAC-verified idempotent inbound webhooks with per-SKU
+  versions, integration log page. Admin stock/price edits on existing products are locked; the admin ship/deliver
+  buttons are gone (the courier drives them). 77 tests pass. Next: Phase 5, AI layer.
+- Phase 4 shortcuts (commented in code): one outbox worker instance; refunds after payment are not sent to the ERP;
+  the mock's outbound webhooks are fire-once; one webhook endpoint and secret for ERP and courier. Erp.Mock's control
+  endpoints have no auth: decide before the public deploy (Phase 6) whether that's acceptable for the demo.
 - **Payments decision (2026-12-07):** the demo takes no real payments. With no `Stripe:SecretKey` the shop runs in
   demo-payment mode: checkout opens the order page with a "Pay (demo)" button (`POST /api/orders/{id}/demo-pay`, same
   `MarkPaid` as the webhook). The Stripe Checkout + webhook code stays and switches on when a key is set; a run with
@@ -127,15 +133,15 @@ PLAN.md              this file
 The ERP mock represents the client's existing business system. **The ERP owns stock levels and prices; the shop owns orders.**
 
 `Erp.Mock` (minimal API, SQLite):
-- [ ] `POST /orders`: receives orders from the shop. Add a config flag that makes it randomly fail (500 or timeout) about 30% of the time, to demonstrate retries.
-- [ ] Admin-ish endpoints to change stock and price for a SKU; each change sends a webhook to the shop
-- [ ] Courier simulation: `POST /shipments/{orderNumber}/advance` sends status webhooks (`InTransit`, `Delivered`) to the shop
+- [x] `POST /orders`: receives orders from the shop. Add a config flag that makes it randomly fail (500 or timeout) about 30% of the time, to demonstrate retries.
+- [x] Admin-ish endpoints to change stock and price for a SKU; each change sends a webhook to the shop
+- [x] Courier simulation: `POST /shipments/{orderNumber}/advance` sends status webhooks (`InTransit`, `Delivered`) to the shop
 
 Shop side:
-- [ ] **Outbox pattern:** when an order becomes `Paid`, write an `OutboxMessage` row in the same transaction
-- [ ] `BackgroundService` polls the outbox, sends to ERP via `HttpClient` with the standard resilience handler (retry with exponential backoff + jitter, timeout, circuit breaker), marks sent; after N failures marks `Failed` and shows it in admin with a "retry" button
-- [ ] Inbound webhooks from ERP (stock/price) and courier (shipment status) signed with HMAC-SHA256 over the body with a shared secret; verify, then process idempotently
-- [ ] Admin page "Integration log": outbox messages and inbound webhooks with status
+- [x] **Outbox pattern:** when an order becomes `Paid`, write an `OutboxMessage` row in the same transaction
+- [x] `BackgroundService` polls the outbox, sends to ERP via `HttpClient` with the standard resilience handler (retry with exponential backoff + jitter, timeout, circuit breaker), marks sent; after N failures marks `Failed` and shows it in admin with a "retry" button
+- [x] Inbound webhooks from ERP (stock/price) and courier (shipment status) signed with HMAC-SHA256 over the body with a shared secret; verify, then process idempotently
+- [x] Admin page "Integration log": outbox messages and inbound webhooks with status
 
 **Done when:** with the ERP failing 30% of the time, every paid order still reaches the ERP exactly once, and stock/price changes in the ERP show up in the shop.
 
