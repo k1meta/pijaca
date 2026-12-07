@@ -8,6 +8,7 @@ using Shop.Api.Catalog;
 using Shop.Api.Checkout;
 using Shop.Api.Data;
 using Shop.Api.Orders;
+using Shop.Api.Sync;
 using Stripe;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,6 +31,12 @@ builder.Services.AddIdentityApiEndpoints<IdentityUser>().AddRoles<IdentityRole>(
 // Resolved only when a checkout goes to Stripe; with no Stripe:SecretKey the shop runs in demo-payment mode.
 builder.Services.AddSingleton<IStripeClient>(sp => new StripeClient(sp.GetRequiredService<IConfiguration>()["Stripe:SecretKey"]));
 builder.Services.AddHostedService<ExpireUnpaidOrders>();
+
+// The ERP client retries with exponential backoff and jitter, times out each attempt and breaks the circuit
+// when the ERP keeps failing; Erp:Resilience can tune all of it (Retry, AttemptTimeout, CircuitBreaker, ...).
+builder.Services.AddHttpClient(ErpOutbox.ClientName, c => c.BaseAddress = new Uri(builder.Configuration["Erp:BaseUrl"] ?? "http://localhost:5160"))
+    .AddStandardResilienceHandler(o => builder.Configuration.GetSection("Erp:Resilience").Bind(o));
+builder.Services.AddHostedService<ErpOutbox>();
 
 var app = builder.Build();
 
@@ -55,6 +62,7 @@ app.MapCart();
 app.MapCheckout();
 app.MapOrders();
 app.MapStripeWebhook();
+app.MapErpWebhook();
 app.MapAdmin();
 
 var auth = app.MapGroup("/api/auth");

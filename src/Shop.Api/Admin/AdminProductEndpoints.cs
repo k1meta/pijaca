@@ -8,6 +8,8 @@ using Shop.Api.Data;
 namespace Shop.Api.Admin;
 
 // One shape for reading and writing. On write, Reserved is ignored and a variant without Id is new.
+// The ERP owns stock and prices: they are taken only for a new product or variant (a starting value until the
+// ERP sends its own), and ignored on existing ones.
 public record AdminVariant(int? Id, string Sku, string? Size, string? Color, long? PriceOverrideFening, int Stock, int Reserved);
 
 public record AdminProduct(
@@ -16,7 +18,6 @@ public record AdminProduct(
 
 public static partial class AdminProductEndpoints
 {
-    // ponytail: stock and price are edited here until Phase 4, when the ERP owns them and these fields lock.
     public static void MapAdminProducts(this RouteGroupBuilder admin)
     {
         // The stock view: every product, hidden ones included, with Stock / Reserved per variant.
@@ -93,8 +94,6 @@ public static partial class AdminProductEndpoints
         var byId = product.Variants.ToDictionary(v => v.Id);
         Check(variants.Where(v => v.Id is not null).All(v => byId.ContainsKey(v.Id!.Value)), "variants", "Unknown variant ID.");
         Check(byId.Keys.All(id => variants.Any(v => v.Id == id)), "variants", "Variants can't be removed.");
-        Check(variants.All(v => v.Id is not { } id || !byId.TryGetValue(id, out var e) || v.Stock >= e.Reserved),
-            "variants.stock", "Stock can't go below what open orders have reserved.");
 
         var categoryId = await db.Categories.Where(c => c.Slug == body.CategorySlug).Select(c => (int?)c.Id).FirstOrDefaultAsync();
         Check(categoryId is not null, "categorySlug", "Unknown category.");
@@ -107,7 +106,7 @@ public static partial class AdminProductEndpoints
         product.NameEn = body.NameEn.Trim();
         product.DescriptionBs = body.DescriptionBs.Trim();
         product.DescriptionEn = body.DescriptionEn.Trim();
-        product.PriceFening = body.PriceFening;
+        if (product.Id == 0) product.PriceFening = body.PriceFening;
         product.IsHidden = body.IsHidden;
 
         product.Images.Clear(); // orphaned image rows are deleted (required FK)
@@ -119,14 +118,17 @@ public static partial class AdminProductEndpoints
             variant.Sku = v.Sku.Trim();
             variant.Size = string.IsNullOrWhiteSpace(v.Size) ? null : v.Size.Trim();
             variant.Color = string.IsNullOrWhiteSpace(v.Color) ? null : v.Color.Trim();
-            variant.PriceOverrideFening = v.PriceOverrideFening;
-            variant.Stock = v.Stock; // only changed columns are written, so a concurrent reservation's Reserved survives
-            if (v.Id is null) product.Variants.Add(variant);
+            if (v.Id is null)
+            {
+                variant.PriceOverrideFening = v.PriceOverrideFening;
+                variant.Stock = v.Stock;
+                product.Variants.Add(variant);
+            }
         }
         return null;
     }
 
-    /// <summary>Saves; maps a duplicate slug/SKU or a stock-below-reserved race to 409. Returns null on success.</summary>
+    /// <summary>Saves; maps a duplicate slug or SKU to 409. Returns null on success.</summary>
     static async Task<IResult?> Save(ShopDbContext db)
     {
         try
@@ -137,10 +139,6 @@ public static partial class AdminProductEndpoints
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
         {
             return Results.Problem("The slug or a SKU is already used by another product.", statusCode: StatusCodes.Status409Conflict);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 547 })
-        {
-            return Results.Problem("Stock can't go below what open orders have reserved.", statusCode: StatusCodes.Status409Conflict);
         }
     }
 

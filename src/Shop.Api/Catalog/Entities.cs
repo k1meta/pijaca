@@ -42,8 +42,12 @@ public class ProductVariant
     // Gross price in fening; null means the product's base price.
     public long? PriceOverrideFening { get; set; }
 
+    // Set by the ERP, which owns stock and prices; the shop only moves it for its own orders.
     public int Stock { get; set; }
     public int Reserved { get; set; }
+
+    // Version of the last ERP update applied; an older update arriving late is ignored.
+    public long ErpVersion { get; set; }
 }
 
 public class ProductImage

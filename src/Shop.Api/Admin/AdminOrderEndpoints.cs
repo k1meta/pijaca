@@ -27,6 +27,7 @@ public static class AdminEndpoints
         var admin = app.MapGroup("/api/admin").RequireAuthorization(p => p.RequireRole(Roles.Admin));
         MapOrders(admin);
         admin.MapAdminProducts();
+        admin.MapAdminIntegration();
     }
 
     static void MapOrders(RouteGroupBuilder admin)
@@ -59,12 +60,7 @@ public static class AdminEndpoints
         admin.MapGet("/orders/{id:int}", async (int id, ShopDbContext db) =>
             await Detail(db, id) is { } order ? Results.Ok(order) : Results.NotFound());
 
-        admin.MapPost("/orders/{id:int}/ship", (int id, ShopDbContext db, ClaimsPrincipal user) =>
-            Advance(db, id, OrderStatus.Shipped, user));
-
-        // ponytail: set by hand until Phase 4's courier webhook reports deliveries.
-        admin.MapPost("/orders/{id:int}/deliver", (int id, ShopDbContext db, ClaimsPrincipal user) =>
-            Advance(db, id, OrderStatus.Delivered, user));
+        // Shipped and Delivered come from the courier's webhooks (Sync/ErpWebhook), not from admin buttons.
 
         admin.MapPost("/orders/{id:int}/refund", async (
             int id, ShopDbContext db, ClaimsPrincipal user, IConfiguration config, IServiceProvider services, ILogger<AdminOrderDetail> log) =>
@@ -101,18 +97,6 @@ public static class AdminEndpoints
         });
     }
 
-    static async Task<IResult> Advance(ShopDbContext db, int id, OrderStatus to, ClaimsPrincipal user)
-    {
-        var from = await db.Orders.Where(o => o.Id == id).Select(o => (OrderStatus?)o.Status).FirstOrDefaultAsync();
-        if (from is null) return Results.NotFound();
-        if (!Order.CanMove(from.Value, to))
-            return Results.Problem($"An order can't go from {from} to {to}.", statusCode: StatusCodes.Status409Conflict);
-
-        return await Transitions.Move(db, id, from.Value, to, Actor(user))
-            ? Results.Ok(await Detail(db, id))
-            : ChangedMeanwhile();
-    }
-
     static async Task<AdminOrderDetail?> Detail(ShopDbContext db, int id)
     {
         var o = await db.Orders.AsNoTracking().Include(x => x.Lines).Include(x => x.History)
@@ -120,8 +104,6 @@ public static class AdminEndpoints
         if (o is null) return null;
 
         var actions = new List<string>();
-        if (Order.CanMove(o.Status, OrderStatus.Shipped)) actions.Add("ship");
-        if (Order.CanMove(o.Status, OrderStatus.Delivered)) actions.Add("deliver");
         if (Order.CanRefund(o.Status, o.PaidAt)) actions.Add("refund");
 
         return new AdminOrderDetail(
@@ -139,7 +121,7 @@ public static class AdminEndpoints
     static string Actor(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.Email) ?? "admin";
 
     // SQL Server returns DateTime without a kind; mark it UTC so JSON carries the Z.
-    static DateTime Utc(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc);
+    internal static DateTime Utc(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc);
 
     static IResult ChangedMeanwhile() =>
         Results.Problem("The order changed in the meantime. Reload and try again.", statusCode: StatusCodes.Status409Conflict);
