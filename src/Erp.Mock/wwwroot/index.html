@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ERP mock</title>
+  <style>
+    body { font: 15px/1.4 system-ui, sans-serif; margin: 2rem auto; max-width: 960px; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #ddd; }
+    form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; }
+    label { display: flex; flex-direction: column; font-size: .85rem; }
+    input, button { font: inherit; padding: .3rem .5rem; }
+    #status { min-height: 1.4em; color: #555; }
+    .muted { color: #777; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <h1>ERP mock</h1>
+  <p class="muted">Plays the client's ERP (owns stock and prices) and the courier. Every change is sent to the shop as a signed webhook.</p>
+  <p id="status" role="status"></p>
+
+  <h2>Change stock or price</h2>
+  <form id="sku-form">
+    <label>SKU <input name="sku" required placeholder="e.g. a SKU from shop admin"></label>
+    <label>Stock <input name="stock" type="number" min="0" step="1"></label>
+    <label>Price (KM, incl. PDV) <input name="price" type="number" min="0.01" step="0.01"></label>
+    <button>Save and notify shop</button>
+  </form>
+  <p class="muted">Leave a field empty to keep it. A SKU new to the ERP needs a stock level.</p>
+
+  <h2>SKUs</h2>
+  <table>
+    <thead><tr><th>SKU</th><th>Stock</th><th>Price</th><th>Version</th></tr></thead>
+    <tbody id="skus"></tbody>
+  </table>
+
+  <h2>Orders received</h2>
+  <table>
+    <thead><tr><th>Order</th><th>Email</th><th>Total</th><th>Received</th><th>Deliveries</th><th>Shipment</th><th></th></tr></thead>
+    <tbody id="orders"></tbody>
+  </table>
+  <p class="muted">Deliveries above 1: the shop retried and the ERP stored the order only once.</p>
+
+  <script>
+    const km = f => f == null ? '—' : (f / 100).toFixed(2) + ' KM';
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const status = text => document.getElementById('status').textContent = text;
+
+    async function load() {
+      const [skus, orders] = await Promise.all([fetch('skus').then(r => r.json()), fetch('orders').then(r => r.json())]);
+      document.getElementById('skus').innerHTML = skus.map(s =>
+        `<tr><td>${esc(s.code)}</td><td>${s.stock}</td><td>${km(s.priceFening)}</td><td>${s.version}</td></tr>`).join('');
+      document.getElementById('orders').innerHTML = orders.map(o => `<tr>
+        <td>${esc(o.orderNumber)}</td><td>${esc(o.email)}</td><td>${km(o.totalFening)}</td>
+        <td>${new Date(o.receivedAt + (o.receivedAt.endsWith('Z') ? '' : 'Z')).toLocaleString()}</td><td>${o.deliveries}</td>
+        <td>${esc(o.shipmentStatus ?? 'Not shipped')}</td>
+        <td>${o.shipmentStatus === 'Delivered' ? '' : `<button data-order="${esc(o.orderNumber)}">${o.shipmentStatus ? 'Deliver' : 'Ship'}</button>`}</td>
+      </tr>`).join('');
+    }
+
+    async function report(response, what) {
+      if (!response.ok) return status(`${what}: ${response.status} ${await response.text()}`);
+      const body = await response.json();
+      status(`${what}: saved. Webhook to shop ${body.webhookDelivered ? 'delivered' : 'NOT delivered (see ERP log)'}.`);
+      await load();
+    }
+
+    document.getElementById('sku-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const body = {
+        stock: f.get('stock') === '' ? null : Number(f.get('stock')),
+        priceFening: f.get('price') === '' ? null : Math.round(Number(f.get('price')) * 100),
+      };
+      const sku = f.get('sku').trim();
+      await report(await fetch(`skus/${encodeURIComponent(sku)}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      }), sku);
+    });
+
+    document.getElementById('orders').addEventListener('click', async e => {
+      const order = e.target.dataset?.order;
+      if (!order) return;
+      await report(await fetch(`shipments/${encodeURIComponent(order)}/advance`, { method: 'POST' }), order);
+    });
+
+    load();
+    setInterval(load, 5000); // new orders arrive from the shop's outbox
+  </script>
+</body>
+</html>
