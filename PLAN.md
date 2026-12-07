@@ -68,10 +68,12 @@ PLAN.md              this file
 - **Phase 4 (ERP and courier)** built on branch `phase-4-erp-courier`: Erp.Mock (SQLite, simulated failures, signed
   webhooks, control page on :5090), outbox + resilient worker, HMAC-verified idempotent inbound webhooks with per-SKU
   versions, integration log page. Admin stock/price edits on existing products are locked; the admin ship/deliver
-  buttons are gone (the courier drives them). 77 tests pass. Next: Phase 5, AI layer.
+  buttons are gone (the courier drives them). Erp.Mock is locked down: Basic auth (`Erp:ControlPassword`) plus a
+  CSRF header on the control page, and the shop's `POST /orders` must carry the shared-secret HMAC; it fails closed.
+  82 tests pass (4 in the new `tests/Erp.Mock.Tests`). Next: Phase 5, AI layer.
 - Phase 4 shortcuts (commented in code): one outbox worker instance; refunds after payment are not sent to the ERP;
-  the mock's outbound webhooks are fire-once; one webhook endpoint and secret for ERP and courier. Erp.Mock's control
-  endpoints have no auth: decide before the public deploy (Phase 6) whether that's acceptable for the demo.
+  the mock's outbound webhooks are fire-once; one webhook endpoint and secret for ERP and courier (and for both
+  directions); no lockout on wrong control passwords, so use a long random one in Phase 6.
 - **Payments decision (2026-12-07):** the demo takes no real payments. With no `Stripe:SecretKey` the shop runs in
   demo-payment mode: checkout opens the order page with a "Pay (demo)" button (`POST /api/orders/{id}/demo-pay`, same
   `MarkPaid` as the webhook). The Stripe Checkout + webhook code stays and switches on when a key is set; a run with
@@ -173,6 +175,7 @@ Shop side:
 - [ ] GitHub Actions: on push to `main`, run tests, run EF migrations (migration bundle), deploy all three
 - [ ] No Stripe key in production: the demo runs in demo-payment mode (decided 2026-12-07)
 - [ ] Seed a demo admin account
+- [ ] Erp.Mock: set a long random `Erp:ControlPassword` and the shared `WebhookSecret` in App Settings
 
 **Done when:** public demo URL works end to end, including (demo) payment, ERP sync and chat.
 

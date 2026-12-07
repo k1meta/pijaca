@@ -121,7 +121,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 }
 
-/// <summary>Accepts orders like the ERP, except that it can fail a given order's next N deliveries with a 500.</summary>
+/// <summary>
+/// Accepts orders like the ERP: 401 unless signed with ApiFactory.ErpSecret, and it can fail a given order's
+/// next N deliveries with a 500.
+/// </summary>
 public class FakeErp : HttpMessageHandler
 {
     readonly ConcurrentDictionary<string, int> _failures = new();
@@ -133,7 +136,12 @@ public class FakeErp : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+        var bytes = await request.Content!.ReadAsByteArrayAsync(ct);
+        var expected = "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(ApiFactory.ErpSecret), bytes));
+        if (!request.Headers.TryGetValues("X-Signature", out var signature) || signature.Single() != expected)
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+
+        using var body = JsonDocument.Parse(bytes);
         var number = body.RootElement.GetProperty("orderNumber").GetString()!;
         if (_failures.TryGetValue(number, out var left) && left > 0)
         {

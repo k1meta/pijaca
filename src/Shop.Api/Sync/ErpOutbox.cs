@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,8 @@ namespace Shop.Api.Sync;
 /// Delivers outbox messages to the ERP. The HTTP client retries quickly (standard resilience handler);
 /// on top of that a failed message is tried again later with a growing delay, and after Erp:MaxAttempts
 /// rounds it is marked Failed for an admin to retry. The ERP dedupes on order number, so a retry after
-/// a lost answer can't create the order twice.
+/// a lost answer can't create the order twice. Requests are signed like the ERP's webhooks (Erp:WebhookSecret),
+/// so the ERP accepts orders only from the shop.
 /// </summary>
 // ponytail: assumes one API instance. Several instances would need to claim rows (UPDLOCK, READPAST) before sending.
 public class ErpOutbox(IServiceScopeFactory scopes, IConfiguration config, ILogger<ErpOutbox> log) : BackgroundService
@@ -43,6 +45,7 @@ public class ErpOutbox(IServiceScopeFactory scopes, IConfiguration config, ILogg
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var maxAttempts = config.GetValue("Erp:MaxAttempts", 5);
+        var secret = config["Erp:WebhookSecret"] ?? "";
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(config.GetValue("Erp:PollSeconds", 5)));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
@@ -51,7 +54,7 @@ public class ErpOutbox(IServiceScopeFactory scopes, IConfiguration config, ILogg
                 using var scope = scopes.CreateScope();
                 var services = scope.ServiceProvider;
                 await Run(services.GetRequiredService<ShopDbContext>(),
-                    services.GetRequiredService<IHttpClientFactory>().CreateClient(ClientName), maxAttempts, DateTime.UtcNow, log, stoppingToken);
+                    services.GetRequiredService<IHttpClientFactory>().CreateClient(ClientName), secret, maxAttempts, DateTime.UtcNow, log, stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -61,7 +64,8 @@ public class ErpOutbox(IServiceScopeFactory scopes, IConfiguration config, ILogg
     }
 
     /// <summary>Sends the messages due at <paramref name="now"/>, oldest first. Returns how many were delivered.</summary>
-    public static async Task<int> Run(ShopDbContext db, HttpClient erp, int maxAttempts, DateTime now, ILogger log, CancellationToken ct = default)
+    public static async Task<int> Run(
+        ShopDbContext db, HttpClient erp, string secret, int maxAttempts, DateTime now, ILogger log, CancellationToken ct = default)
     {
         var due = await db.OutboxMessages
             .Where(m => m.Status == OutboxStatus.Pending && m.NextAttemptAt <= now)
@@ -74,7 +78,13 @@ public class ErpOutbox(IServiceScopeFactory scopes, IConfiguration config, ILogg
             try
             {
                 // order.paid is the only type so far.
-                using var response = await erp.PostAsync("/orders", new StringContent(message.Payload, Encoding.UTF8, "application/json"), ct);
+                var body = Encoding.UTF8.GetBytes(message.Payload);
+                using var request = new HttpRequestMessage(HttpMethod.Post, "/orders")
+                {
+                    Content = new ByteArrayContent(body) { Headers = { ContentType = new("application/json") } },
+                };
+                request.Headers.Add("X-Signature", "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body)));
+                using var response = await erp.SendAsync(request, ct);
                 response.EnsureSuccessStatusCode();
                 message.Status = OutboxStatus.Sent;
                 message.SentAt = now;

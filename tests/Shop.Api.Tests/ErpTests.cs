@@ -32,9 +32,9 @@ public class ErpTests(ApiFactory factory)
         return (order.Id, variant.Sku);
     });
 
-    Task<int> RunOutbox(DateTime now, int maxAttempts = 5) => factory.WithDb(db => ErpOutbox.Run(
+    Task<int> RunOutbox(DateTime now, int maxAttempts = 5, string secret = ApiFactory.ErpSecret) => factory.WithDb(db => ErpOutbox.Run(
         db, factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient(ErpOutbox.ClientName),
-        maxAttempts, now, NullLogger.Instance));
+        secret, maxAttempts, now, NullLogger.Instance));
 
     Task<OutboxMessage> Message(int orderId) => factory.WithDb(db =>
         db.OutboxMessages.AsNoTracking().SingleAsync(m => m.Key == Order.FormatNumber(orderId)));
@@ -105,6 +105,19 @@ public class ErpTests(ApiFactory factory)
 
         Assert.Equal(OutboxStatus.Sent, (await Message(orderId)).Status);
         Assert.Equal(1, factory.Erp.Received[number]);
+    }
+
+    [Fact]
+    public async Task Orders_to_the_erp_are_signed()
+    {
+        var (orderId, _) = await PaidOrder(21);
+
+        await RunOutbox(DateTime.UtcNow, secret: "wrong-secret");
+
+        var message = await Message(orderId);
+        Assert.Equal(1, message.Attempts);
+        Assert.Contains("401", message.LastError);
+        Assert.False(factory.Erp.Received.ContainsKey(Order.FormatNumber(orderId)));
     }
 
     [Fact]

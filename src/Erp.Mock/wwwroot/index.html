@@ -44,12 +44,14 @@
   <p class="muted">Deliveries above 1: the shop retried and the ERP stored the order only once.</p>
 
   <script>
+    // From origin + path, never the page URL itself: if that carries user:password@, fetch() refuses relative URLs.
+    const api = path => location.origin + location.pathname.replace(/[^/]*$/, '') + path;
     const km = f => f == null ? '—' : (f / 100).toFixed(2) + ' KM';
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     const status = text => document.getElementById('status').textContent = text;
 
     async function load() {
-      const [skus, orders] = await Promise.all([fetch('skus').then(r => r.json()), fetch('orders').then(r => r.json())]);
+      const [skus, orders] = await Promise.all([fetch(api('skus')).then(r => r.json()), fetch(api('orders')).then(r => r.json())]);
       document.getElementById('skus').innerHTML = skus.map(s =>
         `<tr><td>${esc(s.code)}</td><td>${s.stock}</td><td>${km(s.priceFening)}</td><td>${s.version}</td></tr>`).join('');
       document.getElementById('orders').innerHTML = orders.map(o => `<tr>
@@ -75,15 +77,15 @@
         priceFening: f.get('price') === '' ? null : Math.round(Number(f.get('price')) * 100),
       };
       const sku = f.get('sku').trim();
-      await report(await fetch(`skus/${encodeURIComponent(sku)}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      await report(await fetch(api(`skus/${encodeURIComponent(sku)}`), {
+        method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify(body),
       }), sku);
     });
 
     document.getElementById('orders').addEventListener('click', async e => {
       const order = e.target.dataset?.order;
       if (!order) return;
-      await report(await fetch(`shipments/${encodeURIComponent(order)}/advance`, { method: 'POST' }), order);
+      await report(await fetch(api(`shipments/${encodeURIComponent(order)}/advance`), { method: 'POST', headers: { 'X-Requested-With': 'fetch' } }), order);
     });
 
     load();

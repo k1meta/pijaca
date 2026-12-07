@@ -15,6 +15,7 @@ when `Database:MigrateOnStartup` is true (compose and Development).
 To run the API outside Docker: `docker compose up -d sql`, then `dotnet run --project src/Shop.Api` (also on :5080).
 Run `dotnet run --project src/Erp.Mock` (:5160) next to it and set the same `Erp:WebhookSecret` (shop) and
 `Shop:WebhookSecret` (ERP mock) with user-secrets or environment variables; see `appsettings.Development.example.json`.
+The ERP mock's control page also needs `Erp:ControlPassword`.
 
 ### Admin
 
@@ -25,7 +26,8 @@ the integration log (orders sent to the ERP, webhooks received, a retry button f
 
 ### ERP and courier (Erp.Mock)
 
-The ERP owns stock and prices; the shop owns orders. Open http://localhost:5090 for the ERP mock's control page:
+The ERP owns stock and prices; the shop owns orders. Open http://localhost:5090 for the ERP mock's control page
+(Basic auth; locally **erp / erp-dev-password**, from `Erp:ControlUser` / `Erp:ControlPassword`):
 change a SKU's stock or price (the shop updates within a second), and ship / deliver received orders (the shop's order
 status follows). In compose the mock fails about 30% of incoming orders (`Erp__FailureRate`), half with a 500 and half
 by saving the order and answering too late, to show the outbox retrying. In admin, stock and prices of existing
@@ -82,6 +84,9 @@ dotnet test    # needs Docker: integration tests start their own SQL Server cont
   tried again later with a growing delay, and after 5 rounds the message is `Failed` with a retry button in admin.
   Delivery is at least once; the ERP dedupes on order number, which makes it exactly once (the control page counts
   repeat deliveries).
+- **ERP mock access.** The control page and its API need Basic auth, and its writes need an `X-Requested-With`
+  header that a cross-site form can't send (CSRF). The shop signs its orders with the same HMAC scheme and shared
+  secret, so `POST /orders` only accepts the shop. With no password or secret configured, nothing gets in.
 - **Inbound webhooks** from the ERP (`sku.updated`) and courier (`shipment.status`) carry
   `X-Signature: sha256=<HMAC-SHA256(body, shared secret)>`, checked in constant time (401 otherwise). Each event ID is
   stored in `InboundWebhooks` in the same transaction as its change, so a redelivery does nothing; the table is also

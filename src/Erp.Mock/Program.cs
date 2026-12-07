@@ -4,7 +4,8 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 
 // Simulates the client's ERP (owns stock and prices, receives orders) and a courier (shipment status).
-// Changes are pushed to the shop as webhooks signed with HMAC-SHA256 over the body.
+// Changes are pushed to the shop as webhooks signed with HMAC-SHA256 over the body; the shop signs its orders the same
+// way with the same shared secret. The control page and its endpoints need Basic auth (Erp:ControlUser/ControlPassword).
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddHealthChecks();
@@ -21,6 +22,47 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<ErpDb>().Database.EnsureCreated();
+
+// Everything except /health and the shop's signed POST /orders is the control page and its API: Basic auth,
+// and writes must come from the page's fetch (a custom header a cross-site form can't send), against CSRF.
+// Fails closed: with no control password or shared secret configured, nothing gets in.
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+    var config = app.Configuration;
+    if (request.Path.StartsWithSegments("/health"))
+    {
+        await next();
+        return;
+    }
+
+    if (HttpMethods.IsPost(request.Method) && request.Path == "/orders")
+    {
+        request.EnableBuffering();
+        using var buffer = new MemoryStream();
+        await request.Body.CopyToAsync(buffer);
+        request.Body.Position = 0;
+        if (Hmac.Valid(buffer.ToArray(), request.Headers["X-Signature"], config["Shop:WebhookSecret"]))
+            await next();
+        else
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+
+    // ponytail: no lockout or rate limit on wrong passwords; use a long random ControlPassword outside local dev.
+    if (!Control.Authorized(request.Headers.Authorization, config["Erp:ControlUser"] ?? "erp", config["Erp:ControlPassword"]))
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        context.Response.Headers.WWWAuthenticate = "Basic realm=\"ERP mock\", charset=\"UTF-8\"";
+        return;
+    }
+    if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && request.Headers["X-Requested-With"] != "fetch")
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    await next();
+});
 
 app.UseDefaultFiles(); // wwwroot/index.html: the control page for demos
 app.UseStaticFiles();
@@ -91,7 +133,9 @@ app.MapPut("/skus/{code}", async (string code, SkuChange body, ErpDb db, IHttpCl
     }
     sku.Stock = body.Stock ?? sku.Stock;
     sku.PriceFening = body.PriceFening ?? sku.PriceFening;
-    sku.Version++; // the shop ignores an update older than the last one it applied
+    // The shop ignores an update older than the last one it applied. Clock-based, so the version keeps growing
+    // when this mock's temp database is wiped (restart, redeploy) and a counter would start again at 1.
+    sku.Version = Math.Max(sku.Version + 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     await db.SaveChangesAsync();
 
     var delivered = await Webhook.Send(http, config, log, new
@@ -132,12 +176,11 @@ static class Webhook
     public static async Task<bool> Send(IHttpClientFactory http, IConfiguration config, ILogger log, object evt)
     {
         var json = JsonSerializer.Serialize(evt, JsonSerializerOptions.Web);
-        var mac = HMACSHA256.HashData(Encoding.UTF8.GetBytes(config["Shop:WebhookSecret"] ?? ""), Encoding.UTF8.GetBytes(json));
         using var request = new HttpRequestMessage(HttpMethod.Post, "/webhooks/erp")
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json"),
         };
-        request.Headers.Add("X-Signature", "sha256=" + Convert.ToHexStringLower(mac));
+        request.Headers.Add("X-Signature", Hmac.Sign(Encoding.UTF8.GetBytes(json), config["Shop:WebhookSecret"] ?? ""));
         try
         {
             using var response = await http.CreateClient("shop").SendAsync(request);
@@ -149,6 +192,50 @@ static class Webhook
             log.LogWarning(ex, "Webhook {Body} not delivered", json);
             return false;
         }
+    }
+}
+
+/// <summary>X-Signature: sha256=hex(HMAC-SHA256(secret, body)), the same scheme in both directions.</summary>
+static class Hmac
+{
+    public static string Sign(byte[] body, string secret) =>
+        "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body));
+
+    public static bool Valid(byte[] body, string? header, string? secret)
+    {
+        // An empty key is no secret: without one configured, nothing is trusted.
+        if (string.IsNullOrEmpty(secret) || header is null || !header.StartsWith("sha256=", StringComparison.Ordinal)) return false;
+        byte[] given;
+        try
+        {
+            given = Convert.FromHexString(header.AsSpan(7));
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+        return CryptographicOperations.FixedTimeEquals(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body), given);
+    }
+}
+
+static class Control
+{
+    /// <summary>Checks an "Authorization: Basic ..." header in constant time. No password configured: always false.</summary>
+    public static bool Authorized(string? header, string user, string? password)
+    {
+        if (string.IsNullOrEmpty(password) || header is null || !header.StartsWith("Basic ", StringComparison.Ordinal)) return false;
+        string given;
+        try
+        {
+            given = Encoding.UTF8.GetString(Convert.FromBase64String(header[6..]));
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+        // Hashing first makes both sides the same length, so the comparison time says nothing about the password.
+        return CryptographicOperations.FixedTimeEquals(
+            SHA256.HashData(Encoding.UTF8.GetBytes(given)), SHA256.HashData(Encoding.UTF8.GetBytes($"{user}:{password}")));
     }
 }
 
@@ -190,3 +277,6 @@ class ErpDb(DbContextOptions<ErpDb> options) : DbContext(options)
         b.Entity<ErpSku>().HasKey(s => s.Code);
     }
 }
+
+// For WebApplicationFactory in tests/Erp.Mock.Tests.
+public partial class Program;
