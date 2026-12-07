@@ -62,13 +62,15 @@ PLAN.md              this file
 ## Where we left off (2026-12-07)
 
 - Phases 0, 1 and 2 are done and merged to `main` (PRs #1 and #2). CI is green.
+- **Phase 3 (orders and admin)** is built on branch `phase-3-orders-admin`: state machine + status history, roles and
+  a seeded admin, admin API and pages, the late-payment refund case. 68 tests pass (36 of them the unit-tested
+  transition table). Next: Phase 4, ERP and courier integration; it should lock admin stock/price editing once the
+  ERP owns them.
 - **Payments decision (2026-12-07):** the demo takes no real payments. With no `Stripe:SecretKey` the shop runs in
   demo-payment mode: checkout opens the order page with a "Pay (demo)" button (`POST /api/orders/{id}/demo-pay`, same
   `MarkPaid` as the webhook). The Stripe Checkout + webhook code stays and switches on when a key is set; a run with
   real Stripe test keys was never done and is not planned. 20 integration tests pass.
-- **Carried into Phase 3:** add the `Customer`/`Admin` roles and seed an admin; give the refund button a way to handle
-  a payment that arrived after the expiry job cancelled the order (now only logged as "refund needed").
-- **Next:** Phase 3, orders and admin. Work on a new branch `phase-3-orders-admin` with a PR.
+- Phase 2 items carried into Phase 3 (roles + admin seed, refund for a payment after expiry) are done.
 - Local dev: `docker compose up --build` rebuilds the API container. To run the API with `dotnet run`, stop the
   compose `shop-api` container first: both use port 5080.
 
@@ -114,9 +116,9 @@ PLAN.md              this file
 
 ### Phase 3: Orders and admin
 
-- [ ] Order state machine: `PendingPayment, Paid, Shipped, Delivered, Cancelled, Refunded`. Put the transitions in one place (a method on `Order` that throws on illegal transitions); no scattered status assignments.
-- [ ] Admin area (role `Admin`): product CRUD, stock view, order list with filters, order detail, buttons for "mark shipped" and "refund" (Stripe refund API)
-- [ ] Order status history table (who/what changed it, when)
+- [x] Order state machine: `PendingPayment, Paid, Shipped, Delivered, Cancelled, Refunded`. Put the transitions in one place (a method on `Order` that throws on illegal transitions); no scattered status assignments.
+- [x] Admin area (role `Admin`): product CRUD, stock view, order list with filters, order detail, buttons for "mark shipped" and "refund" (Stripe refund API)
+- [x] Order status history table (who/what changed it, when)
 
 **Done when:** an admin can run an order through its full life cycle, and illegal transitions are rejected (unit tested).
 
