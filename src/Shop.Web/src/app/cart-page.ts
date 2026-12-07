@@ -96,7 +96,7 @@ export class CartPage {
     this.error.set(null);
     try {
       const { url } = await firstValueFrom(this.http.post<{ url: string }>('/api/checkout', { email: this.auth.user() ? null : this.email() }));
-      location.href = url; // Stripe's hosted payment page
+      location.href = url; // Stripe's hosted payment page, or the order page in demo-payment mode
     } catch (e) {
       this.busy.set(false);
       if (e instanceof HttpErrorResponse && e.status === 409) {

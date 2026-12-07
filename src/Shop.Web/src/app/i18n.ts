@@ -57,6 +57,8 @@ const strings = {
   confirmationSent: ['Potvrda ide na', 'A confirmation goes to'],
   paymentPending: ['Čekamo potvrdu plaćanja…', 'Waiting for payment confirmation…'],
   orderCancelled: ['Narudžba je otkazana jer plaćanje nije završeno.', 'The order was cancelled because payment was not completed.'],
+  demoPayment: ['Demo trgovina: pravo plaćanje nije uključeno, ništa se ne naplaćuje.', 'Demo shop: real payment is off and nothing is charged.'],
+  payDemo: ['Plati (demo)', 'Pay (demo)'],
   orderNotFound: ['Narudžba nije pronađena.', 'Order not found.'],
   // Account
   login: ['Prijava', 'Log in'],

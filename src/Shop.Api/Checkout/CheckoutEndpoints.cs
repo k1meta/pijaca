@@ -23,8 +23,7 @@ public static class CheckoutEndpoints
     public static void MapCheckout(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/checkout", async (
-            CheckoutRequest body, HttpContext http, ShopDbContext db, IStripeClient stripe,
-            IConfiguration config, ILogger<CheckoutRequest> log) =>
+            CheckoutRequest body, HttpContext http, ShopDbContext db, IConfiguration config, ILogger<CheckoutRequest> log) =>
         {
             var userId = http.User.UserId();
             var email = userId is null ? body.Email?.Trim() : http.User.FindFirstValue(ClaimTypes.Email);
@@ -71,8 +70,12 @@ public static class CheckoutEndpoints
                 await tx.CommitAsync();
             }
 
+            if (DemoMode(config))
+                return Results.Ok(new CheckoutResponse($"/order/{order.PublicId}?demo=1"));
+
             try
             {
+                var stripe = http.RequestServices.GetRequiredService<IStripeClient>();
                 var session = await new SessionService(stripe).CreateAsync(SessionOptions(order, config));
                 order.StripeSessionId = session.Id;
                 await db.SaveChangesAsync();
@@ -85,7 +88,23 @@ public static class CheckoutEndpoints
                 return Results.Problem("The payment provider is unavailable. Please try again.", statusCode: StatusCodes.Status502BadGateway);
             }
         });
+
+        // Demo payment: the order page's "Pay (demo)" button. Runs the same MarkPaid as the Stripe webhook.
+        // ponytail: anyone holding the order link can "pay" for free, so stock really drops; fine for a demo shop,
+        // and the endpoint is gone (404) as soon as a Stripe key is configured.
+        app.MapPost("/api/orders/{publicId:guid}/demo-pay", async (Guid publicId, ShopDbContext db, IConfiguration config) =>
+        {
+            if (!DemoMode(config)) return Results.NotFound();
+            var orderId = await db.Orders.Where(o => o.PublicId == publicId).Select(o => (int?)o.Id).FirstOrDefaultAsync();
+            if (orderId is null) return Results.NotFound();
+            return await Reservations.MarkPaid(db, orderId.Value)
+                ? Results.NoContent()
+                : Results.Problem("The order is no longer awaiting payment.", statusCode: StatusCodes.Status409Conflict);
+        });
     }
+
+    /// <summary>No Stripe key configured: checkout skips Stripe and the order page takes a demo payment instead.</summary>
+    public static bool DemoMode(IConfiguration config) => string.IsNullOrEmpty(config["Stripe:SecretKey"]);
 
     static SessionCreateOptions SessionOptions(Order order, IConfiguration config)
     {

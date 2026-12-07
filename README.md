@@ -14,10 +14,15 @@ when `Database:MigrateOnStartup` is true (compose and Development).
 
 To run the API outside Docker: `docker compose up -d sql`, then `dotnet run --project src/Shop.Api` (also on :5080).
 
-### Payments (Stripe test mode)
+### Payments
 
-Browsing, the cart and accounts work without Stripe. To check out, you need a Stripe account in test mode and the
-[Stripe CLI](https://docs.stripe.com/stripe-cli):
+**Demo mode (default).** With no `Stripe:SecretKey` configured, checkout skips Stripe: it reserves the stock and opens
+the order page, where a "Pay (demo)" button marks the order paid. Nothing is charged. The button calls
+`POST /api/orders/{id}/demo-pay`, which runs the same code as the Stripe webhook (stock decrement, cart cleared) and
+returns 404 as soon as a Stripe key is set.
+
+**Stripe test mode (optional).** Set a test key and checkout goes to Stripe's hosted page instead. You need a Stripe
+account in test mode and the [Stripe CLI](https://docs.stripe.com/stripe-cli):
 
 ```
 stripe login

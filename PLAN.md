@@ -59,12 +59,13 @@ README.md
 PLAN.md              this file
 ```
 
-## Where we left off (2026-12-06)
+## Where we left off (2026-12-07)
 
-- Phases 0, 1 and 2 are done and merged to `main` (PRs #1 and #2). 18 integration tests pass; CI is green.
-- **Open from Phase 2:** an end-to-end payment with real Stripe test keys has not been run yet (setup in README:
-  `stripe listen`, keys in user-secrets, card 4242 4242 4242 4242). It also shows whether the account accepts BAM;
-  if not, set `Stripe:Currency=eur` and note it in the README.
+- Phases 0, 1 and 2 are done and merged to `main` (PRs #1 and #2). CI is green.
+- **Payments decision (2026-12-07):** the demo takes no real payments. With no `Stripe:SecretKey` the shop runs in
+  demo-payment mode: checkout opens the order page with a "Pay (demo)" button (`POST /api/orders/{id}/demo-pay`, same
+  `MarkPaid` as the webhook). The Stripe Checkout + webhook code stays and switches on when a key is set; a run with
+  real Stripe test keys was never done and is not planned. 20 integration tests pass.
 - **Carried into Phase 3:** add the `Customer`/`Admin` roles and seed an admin; give the refund button a way to handle
   a payment that arrived after the expiry job cancelled the order (now only logged as "refund needed").
 - **Next:** Phase 3, orders and admin. Work on a new branch `phase-3-orders-admin` with a PR.
@@ -162,10 +163,10 @@ Shop side:
 - [ ] Azure SQL database (free offer / serverless), App Service for `Shop.Api` and `Erp.Mock`, Static Web Apps for `Shop.Web`
 - [ ] Secrets in App Service configuration (Key Vault optional)
 - [ ] GitHub Actions: on push to `main`, run tests, run EF migrations (migration bundle), deploy all three
-- [ ] Stripe webhook endpoint registered for the deployed URL
-- [ ] Seed a demo admin account; document test card `4242 4242 4242 4242`
+- [ ] No Stripe key in production: the demo runs in demo-payment mode (decided 2026-12-07)
+- [ ] Seed a demo admin account
 
-**Done when:** public demo URL works end to end, including payment, ERP sync and chat.
+**Done when:** public demo URL works end to end, including (demo) payment, ERP sync and chat.
 
 ### Phase 7: Portfolio polish
 
